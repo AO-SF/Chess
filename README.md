@@ -70,8 +70,9 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
   pseudo-legal; a move leaving the king attacked is rejected after making it.
 - **Evaluation:** tapered: middle game and end game sums of piece-square values (material included), blended
   by the game phase, all kept incrementally by `makeMove`. The tables are words in the program (no RAM),
-  fitted to ronitron's training data (below). Optionally a pawn and king structure score too (`struct.s`):
-  passed, doubled, isolated and connected pawns, king files without pawns and the pawn shield, computed from
+  fitted to ronitron's training data (below). Plus a pawn and king structure score (`struct.s`): passed
+  pawns by rank, king files without pawns and the pawn shield are on; doubled, isolated and connected pawns
+  are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
   and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
 - **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning), check extensions,
@@ -98,7 +99,9 @@ to measure how much each would improve the fit, before deciding whether one is w
 
 Measured so far (1000 nodes a move, fastchess through the bridge): the fitted piece-square tables were worth
 +47 +/- 24 Elo over the simplified evaluation tables. All six structure terms are worth about +36 at equal
-nodes, but cost about 23% more VM instructions per node, which leaves +9 +/- 23 at equal time.
+nodes, but cost about 23% more VM instructions per node. At equal time (the other engine given that many more
+nodes, 800 games each): all six terms 0 +/- 19, passed pawns alone (7% dearer) -3 +/- 17, passed pawns plus
+the two king terms (11% dearer) +21 +/- 19, so that set is the default.
 
 ## Speed
 

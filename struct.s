@@ -24,7 +24,399 @@ label structUpdate
 mov r3 0
 mov r4 0
 ; ---- white ----
+mov r2 0
+mov r0 pm1
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm2
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm3
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm4
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm5
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm6
+load8 r0 r0
+or r2 r2 r0
+load8 r0 wList; king square
+push16 r0
+and r1 r0 7
+mov r5 kingSpanTable
+add r1 r1 r5
+load8 r1 r1
+xor r0 r2 255
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65508
+mul r5 r0 r5
+add r3 r3 r5
+mov r5 65532
+mul r5 r0 r5
+add r4 r4 r5
+pop16 r0
+shr r0 r0 4
+and r0 r0 7
+cmp r5 r0 7
+skipneq r5
+jmp structWShieldDone
+mov r5 pm0
+add r0 r0 r5
+inc r0 ; the mask 1 rank ahead of the king
+push16 r0
+load8 r0 r0
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+pop16 r5
+push16 r0
+inc r5 ; 2 ranks ahead (for a king on the 7th relative rank this is the other
+; colour's back rank byte, always 0)
+load8 r0 r5
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+pop16 r5
+add r0 r0 r5
+mul r5 r0 7
+add r3 r3 r5
+mov r5 65532
+mul r5 r0 r5
+add r4 r4 r5
+label structWShieldDone
+mov r2 0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm6
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed6
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 81
+add r3 r3 r5
+mul r5 r0 154
+add r4 r4 r5
+label structWPassed6
+mov r0 pm14
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm5
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed5
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 37
+add r3 r3 r5
+mul r5 r0 66
+add r4 r4 r5
+label structWPassed5
+mov r0 pm13
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm4
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed4
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 8
+add r3 r3 r5
+mul r5 r0 36
+add r4 r4 r5
+label structWPassed4
+mov r0 pm12
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm3
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed3
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65528
+mul r5 r0 r5
+add r3 r3 r5
+mul r5 r0 23
+add r4 r4 r5
+label structWPassed3
+mov r0 pm11
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm2
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed2
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65521
+mul r5 r0 r5
+add r3 r3 r5
+mul r5 r0 5
+add r4 r4 r5
+label structWPassed2
+mov r0 pm10
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm1
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structWPassed1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65528
+mul r5 r0 r5
+add r3 r3 r5
+mov r5 65533
+mul r5 r0 r5
+add r4 r4 r5
+label structWPassed1
 ; ---- black ----
+mov r2 0
+mov r0 pm9
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm10
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm11
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm12
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm13
+load8 r0 r0
+or r2 r2 r0
+mov r0 pm14
+load8 r0 r0
+or r2 r2 r0
+load8 r0 bList; king square
+push16 r0
+and r1 r0 7
+mov r5 kingSpanTable
+add r1 r1 r5
+load8 r1 r1
+xor r0 r2 255
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65508
+mul r5 r0 r5
+sub r3 r3 r5
+mov r5 65532
+mul r5 r0 r5
+sub r4 r4 r5
+pop16 r0
+shr r0 r0 4
+and r0 r0 7
+cmp r5 r0 0
+skipneq r5
+jmp structBShieldDone
+mov r5 pm8
+add r0 r0 r5
+dec r0 ; the mask 1 rank ahead of the king
+push16 r0
+load8 r0 r0
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+pop16 r5
+push16 r0
+dec r5 ; 2 ranks ahead (for a king on the 7th relative rank this is the other
+; colour's back rank byte, always 0)
+load8 r0 r5
+and r0 r0 r1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+pop16 r5
+add r0 r0 r5
+mul r5 r0 7
+sub r3 r3 r5
+mov r5 65532
+mul r5 r0 r5
+sub r4 r4 r5
+label structBShieldDone
+mov r2 0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm9
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed1
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 81
+sub r3 r3 r5
+mul r5 r0 154
+sub r4 r4 r5
+label structBPassed1
+mov r0 pm1
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm10
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed2
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 37
+sub r3 r3 r5
+mul r5 r0 66
+sub r4 r4 r5
+label structBPassed2
+mov r0 pm2
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm11
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed3
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mul r5 r0 8
+sub r3 r3 r5
+mul r5 r0 36
+sub r4 r4 r5
+label structBPassed3
+mov r0 pm3
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm12
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed4
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65528
+mul r5 r0 r5
+sub r3 r3 r5
+mul r5 r0 23
+sub r4 r4 r5
+label structBPassed4
+mov r0 pm4
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm13
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed5
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65521
+mul r5 r0 r5
+sub r3 r3 r5
+mul r5 r0 5
+sub r4 r4 r5
+label structBPassed5
+mov r0 pm5
+load8 r0 r0
+or r2 r2 r0
+mov r0 r2
+mov r5 freeTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 pm14
+load8 r5 r5
+and r0 r0 r5
+cmp r5 r0 r0
+skipneqz r5
+jmp structBPassed6
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r5 65528
+mul r5 r0 r5
+sub r3 r3 r5
+mov r5 65533
+mul r5 r0 r5
+sub r4 r4 r5
+label structBPassed6
 ; scoreMg += r3-structMg, structMg = r3 (and the same for eg)
 mov r0 structMg
 load16 r1 r0
