@@ -32,7 +32,7 @@
         "additional_lines_rgx": [],
         "event_name": "Fastchess Tournament",
         "site": "?",
-        "file": "",
+        "file": "/dev/null",
         "notation": 0,
         "append_file": true,
         "track_nodes": false,
@@ -60,7 +60,7 @@
     },
     "config_name": "config.json",
     "output": 0,
-    "seed": 18295432008699903395,
+    "seed": 9812717707172473120,
     "variant": 0,
     "type": 0,
     "gauntlet_seeds": 1,
@@ -69,7 +69,7 @@
     "wait": 0,
     "autosaveinterval": 20,
     "games": 2,
-    "rounds": 200,
+    "rounds": 300,
     "concurrency": 3,
     "force_concurrency": false,
     "recover": true,
@@ -131,15 +131,15 @@
     ],
     "stats": {
         "A vs B": {
-            "wins": 62,
-            "losses": 28,
-            "draws": 68,
-            "penta_WW": 14,
-            "penta_WD": 22,
-            "penta_WL": 12,
-            "penta_DD": 17,
-            "penta_LD": 12,
-            "penta_LL": 2
+            "wins": 213,
+            "losses": 138,
+            "draws": 207,
+            "penta_WW": 41,
+            "penta_WD": 74,
+            "penta_WL": 57,
+            "penta_DD": 42,
+            "penta_LD": 49,
+            "penta_LL": 16
         }
     }
 }
