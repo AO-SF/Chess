@@ -115,7 +115,11 @@ ab bCount 1
 db startposFen 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',0
 db badLayoutStr 'error: board not at 0x8100\n',0
 db unknownStr 'info string unknown command: ',0
-db uciStr 'id name ArduinoOS chess\nid author AO-SF\nuciok\n',0
+db uciStr 'id name ArduinoOS chess\nid author AO-SF\noption name RamLimit type spin default 1500 min 1000 max 1900\nuciok\n',0
+db cmdSetOption 'setoption',0
+db wordName 'name',0
+db wordRamLimit 'RamLimit',0
+db wordValue 'value',0
 db readyStr 'readyok\n',0
 db cmdUci 'uci',0
 db cmdIsReady 'isready',0
@@ -163,10 +167,12 @@ call boardClear
 mov r0 startposFen
 call fenParse
 call histReset
+mov r0 RamDefault
+call setRamLimit
 
 ; Command loop: read a line, find its first word in commandTable and jump to the handler, which is entered
 ; with r0 pointing after the word (and any spaces) and returns to commandLoop with a jmp.
-dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandLoop, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdQuit,quit, 0
+dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandLoop, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
 label commandLoop
 call readLine
 cmp r1 r0 r0
@@ -218,6 +224,27 @@ call setEcho
 mov r0 echoOff
 mov r1 1
 store8 r0 r1
+jmp commandLoop
+
+; setoption name RamLimit value N (others are ignored)
+label commandSetOption
+mov r1 wordName
+call matchWord
+cmp r1 r0 r0
+skipneqz r1
+jmp commandLoop
+mov r1 wordRamLimit
+call matchWord
+cmp r1 r0 r0
+skipneqz r1
+jmp commandLoop
+mov r1 wordValue
+call matchWord
+cmp r1 r0 r0
+skipneqz r1
+jmp commandLoop
+call strToInt
+call setRamLimit
 jmp commandLoop
 
 label commandIsReady

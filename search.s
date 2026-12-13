@@ -17,10 +17,14 @@ const Mate 30000
 const NegMate 35536 ; -30000
 const MateNear 29800 ; scores beyond this are mates
 const MaxPly 40
-; The stack may not grow past RamLimit+RamListMax (a node's frame, move list and child call): /tmp is 2.5 KB shared by
-; all processes, and the shell and init take ~650 bytes of it. Nodes beyond the limit return their static eval.
+; RAM: the stack may not grow past ramLimit+RamListMax (a node's frame, move list and child call). Nodes
+; beyond that return their static eval. /tmp is 2.5 KB shared by all processes (and the shell and init take
+; ~550 bytes of it, a telnet session ~700 more), so the limit is a UCI option: RamLimit, the RAM to use in all
+; (from 0x8000), default RamDefault.
 const RamListMax 200
-const RamLimit 34068 ; 0x8000+1500-RamListMax, i.e. at most ~1.5 KB of RAM
+const RamDefault 1500
+const RamMin 1000
+const RamMax 1900
 const MaxDepth 40
 const TickInterval 64 ; check the time every this many nodes
 
@@ -53,6 +57,7 @@ const NullMinPhase 3 ; no null move with less material than this (phase weights)
 const RfpMargin 150 ; reverse futility margin per ply of depth
 const FutilityMargin 250 ; depth 1: skip quiet moves when eval+this can't reach alpha
 aw ramMax 1 ; highest stack pointer seen in the search
+aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 
 db infoDepthStr 'info depth ',0
 db infoScoreCpStr ' score cp ',0
@@ -615,7 +620,8 @@ mov r3 MaxPly
 cmp r3 r5 r3
 skiplt r3
 jmp qsearchStandPat
-mov r3 RamLimit
+mov r3 ramLimit
+load16 r3 r3
 cmp r3 r6 r3
 skiplt r3
 jmp qsearchStandPat ; out of RAM
@@ -669,7 +675,8 @@ mov r3 0
 cmps r3 r2 r3
 skipgt r3
 jmp qsearch
-mov r3 RamLimit
+mov r3 ramLimit
+load16 r3 r3
 cmp r3 r6 r3
 skiplt r3
 jmp qsearch ; out of RAM for more full-width plies
@@ -1399,4 +1406,22 @@ cmp r0 r0 r0
 skipeqz r0
 jmp moverInCheck ; on a line with the king
 mov r0 0
+ret
+
+; setRamLimit(r0=bytes) - sets ramLimit from the RamLimit option (clamped to RamMin-RamMax)
+label setRamLimit
+mov r1 RamMin
+cmp r2 r0 r1
+skipge r2
+mov r0 r1
+mov r1 RamMax
+cmp r2 r0 r1
+skiple r2
+mov r0 r1
+mov r1 32768
+add r0 r0 r1
+mov r1 RamListMax
+sub r0 r0 r1
+mov r1 ramLimit
+store16 r1 r0
 ret
