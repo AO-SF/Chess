@@ -89,7 +89,7 @@ to measure how much each would improve the fit, before deciding whether one is w
 
 ## Speed
 
-On the board (ArduinoOS 353764c, which reads programs straight from flash) the VM runs about 25k instructions
-a second, every instruction costing about the same (~40 us, call/ret ~75 us), so the measure is simply VM
-instructions: `aosf-emu --count`, `tests/bench.sh`, and `tools/profile.py` for where they go. The engine
-needs about 500 per perft leaf and 1300 per search node, so it searches roughly 20 nodes a second there.
+On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
+the same (~11 us, call/ret ~13 us each), so the measure is simply VM instructions: `aosf-emu --count`,
+`tests/bench.sh`, and `tools/profile.py` for where they go. The engine needs about 500 per perft leaf and 1400
+per search node, so it searches roughly 65 nodes a second there.
