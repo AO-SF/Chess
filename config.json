@@ -60,7 +60,7 @@
     },
     "config_name": "config.json",
     "output": 0,
-    "seed": 9812717707172473120,
+    "seed": 8443153790822543965,
     "variant": 0,
     "type": 0,
     "gauntlet_seeds": 1,
@@ -69,8 +69,8 @@
     "wait": 0,
     "autosaveinterval": 20,
     "games": 2,
-    "rounds": 300,
-    "concurrency": 3,
+    "rounds": 200,
+    "concurrency": 2,
     "force_concurrency": false,
     "recover": true,
     "noswap": false,
@@ -92,7 +92,7 @@
             "name": "A",
             "dir": "",
             "cmd": "/tmp/claude-1000/s/663736107760/scratchpad/venv/bin/python",
-            "args": "/home/dan/Documents/Programming/ChessArduinoOS/Chess/tools/bridge.py --emu --engine /tmp/claude-1000/s/663736107760/scratchpad/chess-tie4",
+            "args": "/home/dan/Documents/Programming/ChessArduinoOS/Chess/tools/bridge.py --emu --engine /tmp/claude-1000/s/663736107760/scratchpad/chess-cur",
             "restart": false,
             "options": [],
             "limit": {
@@ -112,7 +112,7 @@
             "name": "B",
             "dir": "",
             "cmd": "/tmp/claude-1000/s/663736107760/scratchpad/venv/bin/python",
-            "args": "/home/dan/Documents/Programming/ChessArduinoOS/Chess/tools/bridge.py --emu --engine /tmp/claude-1000/s/663736107760/scratchpad/chess-cur",
+            "args": "/home/dan/Documents/Programming/ChessArduinoOS/Chess/tools/bridge.py --emu --engine /tmp/claude-1000/s/663736107760/scratchpad/chess-nopruning",
             "restart": false,
             "options": [],
             "limit": {
@@ -131,15 +131,15 @@
     ],
     "stats": {
         "A vs B": {
-            "wins": 213,
-            "losses": 138,
-            "draws": 207,
-            "penta_WW": 41,
-            "penta_WD": 74,
-            "penta_WL": 57,
-            "penta_DD": 42,
-            "penta_LD": 49,
-            "penta_LL": 16
+            "wins": 101,
+            "losses": 93,
+            "draws": 166,
+            "penta_WW": 16,
+            "penta_WD": 36,
+            "penta_WL": 33,
+            "penta_DD": 46,
+            "penta_LD": 38,
+            "penta_LL": 11
         }
     }
 }
