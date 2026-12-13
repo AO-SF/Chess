@@ -12,5 +12,6 @@ ab wList 17
 ab wCount 1
 ab bList 17
 ab bCount 1
+ab pvTable 72 ; pv.s: rows 0..PvPlies-1 of PvPlies, PvPlies-1, ... 1 moves
 ; lineBuf comes last: the command loop puts the stack just after it, and the search starts the stack at it
 ab lineBuf LineBufSize

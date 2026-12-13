@@ -101,6 +101,10 @@ ret
 ; if it left our king attacked, search the child with the window negated, take it back, and update
 ; best/alpha, returning at once on a beta cutoff. With no legal moves it's mate (-Mate+ply) or stalemate (0).
 label search
+push16 r0
+load8 r0 ply
+call pvClear
+pop16 r0
 cmps r3 r2 0
 skipgt r3
 jmp searchLeaf
@@ -498,6 +502,8 @@ cmps r0 r3 r0
 skipgt r0
 jmp searchNext
 store16 r5 r3
+load16 r0 r6 ; the move (just popped)
+call pvUpdate
 jmp searchNext
 label searchCutoff
 ; a quiet move that cut off becomes the first killer for this ply (the old first becomes the second)

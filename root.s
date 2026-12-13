@@ -248,6 +248,8 @@ mov r1 rootBestPtr
 store16 r1 r0
 mov r0 rootAlpha
 store16 r0 r3
+load16 r0 r6 ; the move (just popped)
+call pvUpdate ; (ply is 0)
 jmp rootMoveLoop
 label rootDepthDone
 ; a move that finished searching with the best score so far (even if stopped part way)
@@ -385,6 +387,30 @@ mov r0 infoPvStr
 call puts0
 load16 r0 rootBestMove
 call printMove
+; then the rest of the principal variation (pvTable row 0, which starts with the best move)
+mov r4 pvTable
+mov r3 PvPlies
+label printInfoPvLoop
+dec r3
+cmp r0 r3 r3
+skipneqz r0
+jmp printInfoPvDone
+inc2 r4
+load16 r0 r4
+cmp r1 r0 r0
+skipneqz r1
+jmp printInfoPvDone
+push16 r3
+push16 r4
+push16 r0
+mov r0 ' '
+call putc0
+pop16 r0
+call printMove
+pop16 r4
+pop16 r3
+jmp printInfoPvLoop
+label printInfoPvDone
 mov r0 '\n'
 call putc0
 ret
