@@ -233,7 +233,8 @@ load16 r2 r0
 or r1 r1 r2
 skipneq r1 0
 jmp goNoClock
-; budget=time/movestogo (default 25)+inc*3/4, at most half the time left and 60 s
+; budget=time/movestogo (default 15)+inc*3/4, at most half the time left and 60 s (15 and the quarter in
+; rootSearch were tuned with board-time matches: +55 Elo at 120+1 and +58 at 600+5 over 25 and a half)
 load16 r0 goTime
 push16 r0 ; time is over 65.5 s if non-zero
 mov r0 goTime
@@ -243,7 +244,7 @@ shr r0 r0 1
 push16 r0 ; half the low word
 load16 r1 goMovesToGo
 skipneq r1 0
-mov r1 25
+mov r1 15
 mov r0 goTime
 call int32div16
 mov r0 goTime

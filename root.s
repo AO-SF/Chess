@@ -257,7 +257,8 @@ sub r0 r1 r0
 mov r1 MateNear
 skiples r0 r1
 jmp rootPrintBest
-; don't start another iteration if half the time has gone
+; don't start another iteration once a quarter of the time has gone (each takes several times the last, so
+; one started later would seldom finish: the time is better saved for later moves)
 load16 r1 timeLimit
 skipneq r1 0
 jmp rootDepthLoop
@@ -265,7 +266,7 @@ mov r0 SyscallIdTimeMonotonic16ms
 syscall
 load16 r2 searchStart
 sub r0 r0 r2
-shr r1 r1 1
+shr r1 r1 2
 skipge r0 r1
 jmp rootDepthLoop
 label rootPrintBest

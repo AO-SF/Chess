@@ -118,6 +118,10 @@ nodes, 800 games each): all six terms 0 +/- 19, passed pawns alone (7% dearer) -
 the two king terms (11% dearer) +21 +/- 19, so that set is the default. A bishop pair bonus (refitted with it:
 27/54) was +5 +/- 16 at 1000 nodes but -12 +/- 15 at 120+1 in board time (1000 games each), so it was left out.
 
+Time management was tuned the same way (board time, 1000 games a match): a budget per move of the clock/15 plus
+3/4 of the increment (it was /25), and no new iteration once a quarter of it has gone (it was half), is +55 +/- 16
+at 120+1 and +58 +/- 28 at 600+5 (400 games). Starting iterations later loses time on ones that seldom finish.
+
 ## Speed
 
 On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
