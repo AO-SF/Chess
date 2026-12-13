@@ -1,3 +1,4 @@
 bench
 chess
 __pycache__/
+config.json
