@@ -12,7 +12,11 @@ after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this sc
 `/usr/games/chess` and `/usr/games/chessbench`.
 
 `gen.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/gentables.py` or
-`tools/genbench.py` and rerun them (`python3 tools/gengen.py > gen.s` etc.).
+`tools/genbench.py` and rerun them (`python3 tools/gengen.py > gen.s` etc.). The evaluation's values come from
+`tools/evalweights.json` (see "Evaluation" below).
+
+build.sh also checks that the board landed at 0x8100: if a variable is added or removed, it says how much to
+change the padding in `layout.s` by.
 
 ## Commands
 
@@ -21,7 +25,8 @@ Standard UCI (`uci`, `isready`, `ucinewgame`, `position startpos|fen ... [moves 
 - `perft N` - counts the leaf nodes N plies deep, per root move, with the total and the time taken
 - `d` - prints the board, side to move, castling rights, en passant square, score, check, hash key and piece lists
 
-`go` understands `depth`, `movetime`, `wtime`/`btime`/`winc`/`binc`/`movestogo`. The engine does not read input
+`go` understands `depth`, `nodes`, `movetime`, `wtime`/`btime`/`winc`/`binc`/`movestogo`. The one option,
+`RamLimit` (bytes, default 1500), caps the RAM the search uses (see "RAM" below). The engine does not read input
 while searching, so `stop` and `infinite` are not supported (an infinite search stops at depth 40). Input lines
 longer than 194 characters are discarded (and the board's terminal cuts lines at 127 characters anyway).
 
@@ -43,6 +48,9 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator
 - `tests/perftrandom.py [games] [depth] [seed]` - perft of random positions checked against python-chess
 - `tests/selfplay.py [games] [depth] [bridge args]` - plays against a random mover through the bridge
+- `tests/bench.sh [depth] [engine]` - searches a fixed set of positions and reports nodes and VM instructions
+- `tests/match.sh A B [games] [nodes] [concurrency]` - plays two engine binaries against each other in the
+  emulator with fastchess at a node limit per move
 - `tools/profile.py "position startpos" "go depth 4"` - runs commands in the emulator and shows where the VM
   instructions went, by function and by label
 
@@ -57,17 +65,31 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
   straight onto the VM stack: a move is an `xor` of the target pointer with a per-piece key, and a `push16`.
 - **Generation** is staged: captures and promotions (best first by MVV-LVA), then quiet moves. Moves are
   pseudo-legal; a move leaving the king attacked is rejected after making it.
-- **Evaluation:** material plus piece-square tables (Michniewski's simplified evaluation), kept incrementally by
-  `makeMove`. The tables are bytes in the program (no RAM).
-- **Search:** fail-soft alpha-beta with quiescence (captures), check extensions, iterative deepening, and
-  repetition detection with a 16 bit hash. No transposition table (no RAM for one).
-- **RAM:** about 0x21D bytes of variables and board, then the stack (search frames and move lists, roughly
-  100-150 bytes a ply). The search stops going deeper (returning the static eval) once the stack nears 1.5 KB,
-  since ArduinoOS keeps every process's RAM in one shared 2.5 KB `/tmp`. `go` reports the most used as
+- **Evaluation:** tapered: middle game and end game sums of piece-square values (material included), blended
+  by the game phase, all kept incrementally by `makeMove`. The tables are words in the program (no RAM),
+  fitted to ronitron's training data (below).
+- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning), check extensions,
+  null move pruning, reverse futility and futility pruning, late move reductions, killer moves, MVV-LVA
+  capture ordering, iterative deepening, and repetition detection with a 16 bit hash. No transposition table
+  (no RAM for one).
+- **RAM:** about 0x1BD bytes of variables, board and piece lists, then the line buffer and the stack (search
+  frames and move lists, roughly 100-150 bytes a ply); the search starts its stack at the line buffer, as the
+  command has been parsed by then. The search stops going deeper (returning the static eval) once the stack
+  nears `RamLimit` bytes, since ArduinoOS keeps every process's RAM in one shared 2.5 KB `/tmp` (on the board
+  init and the shell take ~550 bytes of it, and a telnet session ~700 more). `go` reports the most used as
   `info string ram N`.
+
+## Evaluation
+
+`tools/tune` fits the evaluation to positions from ronitron's training data (quiet positions labelled with
+ronitron's search score and the game result), minimising the Texel loss (sigmoid of the eval against a blend
+of the two) by Gauss-Newton. `gn.py OUT.npz` fits; `tojson.py OUT.npz ../evalweights.json` writes the values
+for `gentables.py`. `--extras` adds candidate terms (pawn structure, bishop pair, rook files, king shelter...)
+to measure how much each would improve the fit, before deciding whether one is worth its cost on the board.
 
 ## Speed
 
-Measured with `bench` on the board, and `aosf-emu --count` for instruction counts: about 500 VM instructions per
-perft leaf and 1000 per search node. On the hardware almost all of the time goes on reading progmem (the program
-and its tables, about 1.2 ms per read of up to 32 bytes), so code locality matters more than instruction count.
+On the board (ArduinoOS 353764c, which reads programs straight from flash) the VM runs about 25k instructions
+a second, every instruction costing about the same (~40 us, call/ret ~75 us), so the measure is simply VM
+instructions: `aosf-emu --count`, `tests/bench.sh`, and `tools/profile.py` for where they go. The engine
+needs about 500 per perft leaf and 1300 per search node, so it searches roughly 20 nodes a second there.
