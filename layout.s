@@ -4,7 +4,7 @@
 ; fills the space after the other variables, and build.sh checks the result: when a variable is added or
 ; removed elsewhere, change ramPad by the opposite amount.
 ; padLow/padHigh are off-board bytes either side, so that knight jumps from any square stay in our RAM.
-ab ramPad 6
+ab ramPad 4
 ab padLow 33
 ab board 128
 ab padHigh 25

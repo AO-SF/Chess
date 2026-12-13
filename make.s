@@ -55,10 +55,8 @@ shl r0 r0 7; type*128
 add r0 r0 r2
 add r0 r0 r1 ; +0x8100+sq
 shl r0 r0 2; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
-mov r5 evalTable
+load16 r5 evalBase
 add r0 r0 r5
-mov r5 1536 ; type 1 is at the start of the table (512), and the wrapped 0x400 (1024)
-sub r0 r0 r5
 ; add (or subtract) the values
 cmp r5 r3 r3
 skipeqz r5
@@ -71,8 +69,7 @@ inc2 r0
 load16 r2 r0 ; eg
 load16 r5 scoreEg
 add r2 r2 r5
-mov r5 scoreEg
-store16 r5 r2
+store16 scoreEg r2
 pop16 r2
 pop16 r3
 ret
@@ -85,17 +82,15 @@ inc2 r0
 load16 r2 r0 ; eg
 load16 r5 scoreEg
 sub r2 r5 r2
-mov r5 scoreEg
-store16 r5 r2
+store16 scoreEg r2
 pop16 r2
 pop16 r3
 ret
 
 ; for pawns and kings: mark the structure as changed, and toggle a pawn's bit in pawnMasks
 label pieceOnOffStruct
-mov r5 structDirty
 mov r2 1
-store8 r5 r2
+store8 structDirty r2
 skip1 r0
 call pawnToggle ; (pawn: bit 1 clear; king: set)
 jmp pieceOnOffEval
@@ -158,6 +153,7 @@ aw hashKey 1
 aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
 aw structEg 1
 ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
+aw evalBase 1 ; evalTable-1536, set at startup: the base for pieceOnOffEval's address (no label arithmetic)
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 

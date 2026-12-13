@@ -170,6 +170,11 @@ mov r0 readOffset
 store16 r0 r1
 inc2 r0
 store16 r0 r1
+; evalBase for pieceOn/pieceOff (make.s), before anything sets up a position
+mov r0 evalTable
+mov r1 1536
+sub r0 r0 r1
+store16 evalBase r0
 call boardClear
 mov r0 startposFen
 call fenParse
