@@ -100,7 +100,7 @@ mov r1 20
 mov r2 bench9
 call benchRun
 mov r0 benchName10
-mov r1 28
+mov r1 20
 mov r2 bench10
 call benchRun
 mov r0 benchName11

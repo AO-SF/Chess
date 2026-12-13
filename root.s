@@ -26,6 +26,7 @@ aw rootBestMove 1
 db infoDepthStr 'info depth ',0
 db infoScoreCpStr ' score cp ',0
 db infoScoreMateStr ' score mate ',0
+db infoStr 'info',0
 db infoNodesStr ' nodes ',0
 db infoTimeStr ' time ',0
 db infoPvStr ' pv ',0
@@ -269,6 +270,12 @@ skipge r0 r1
 jmp rootDepthLoop
 label rootPrintBest
 load16 r6 rootStart
+; info nodes N time T: the totals, as the search's last word (a bridge keeping a game clock reads the time)
+mov r0 infoStr
+call puts0
+call printNodesTime
+mov r0 '\n'
+call putc0
 ; info string ram N (bytes of RAM used at most, from 0x8000)
 mov r0 infoRamStr
 call puts0
@@ -293,6 +300,20 @@ label rootPrintBestEnd
 mov r0 '\n'
 call putc0
 ret
+
+; printNodesTime() - ' nodes N time T' (T: ms since the search started)
+label printNodesTime
+mov r0 infoNodesStr
+call puts0
+mov r0 nodes
+call int32put0
+mov r0 infoTimeStr
+call puts0
+mov r0 SyscallIdTimeMonotonic16ms
+syscall
+load16 r1 searchStart
+sub r0 r0 r1
+jmp putdec
 
 ; printInfo() - info depth D score cp S|mate N nodes N time T pv M
 label printInfo
@@ -338,17 +359,7 @@ call puts0
 load16 r0 rootBestScore
 call putdecsigned
 label printInfoScoreDone
-mov r0 infoNodesStr
-call puts0
-mov r0 nodes
-call int32put0
-mov r0 infoTimeStr
-call puts0
-mov r0 SyscallIdTimeMonotonic16ms
-syscall
-load16 r1 searchStart
-sub r0 r0 r1
-call putdec
+call printNodesTime
 mov r0 infoPvStr
 call puts0
 load16 r0 rootBestMove

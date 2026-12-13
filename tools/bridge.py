@@ -19,6 +19,13 @@ What it does:
     running it holds further input until 'bestmove' (the board's input buffer is small and the engine does not
     read input while searching; 'stop' and 'ponderhit' are dropped)
 
+Board-time games in the emulator (--emu --board-clock --tc BASE+INC): aosf-emu's clock then runs at the speed the
+board would, and the bridge keeps the engine's game clock itself, in board time: it replaces the time arguments
+of each 'go' with its own clock (for both sides; the engine only reads its own), charges each move the time the
+engine reports in its last 'info ... time T' line, and adds the increment. Run the GUI with no time control
+(e.g. fastchess tc=inf). A flag fall is logged to stderr and counted in --flags FILE, and the clock carries on
+from 0 (the game isn't lost).
+
 Example: cutechess-cli -engine cmd="python3 tools/bridge.py --serial /dev/ttyACM0" name=arduino ...
 """
 import argparse, os, queue, re, socket, subprocess, sys, threading, time
@@ -167,6 +174,9 @@ def main():
 	ap.add_argument('--engine', default=os.path.join(ROOT, 'chess'), help='engine binary (--kernel/--emu)')
 	ap.add_argument('--boot-wait', type=float, default=15)
 	ap.add_argument('--log', help='append the traffic to this file')
+	ap.add_argument('--board-clock', action='store_true', help='(--emu) run aosf-emu with its board-speed clock')
+	ap.add_argument('--tc', help='keep a game clock in engine time: BASE+INC in seconds, e.g. 300+3')
+	ap.add_argument('--flags', help='append a line to this file for each flag fall (with --tc)')
 	ARGS = ap.parse_args()
 
 	shell = True
@@ -185,7 +195,8 @@ def main():
 			os.path.abspath(ARGS.engine)], cwd=work)
 		command = ARGS.command or '/media/chess'
 	else:
-		conn = ProcConn([os.path.join(AOS, 'bin/aosf-emu'), os.path.abspath(ARGS.engine)])
+		conn = ProcConn([os.path.join(AOS, 'bin/aosf-emu')] + (['--board-clock'] if ARGS.board_clock else []) +
+			[os.path.abspath(ARGS.engine)])
 		shell = False
 		command = None
 	conn.start()
@@ -219,6 +230,13 @@ def run(conn, shell):
 	waiting = None  # 'readyok', 'bestmove' or 'uciok' while a command is in progress
 	started = not shell  # seen the engine's first UCI output (anything before is shell noise)
 	held = []  # GUI commands not sent yet (one command at a time goes to the engine)
+	# the game clock (--tc): ms left, the increment, and the engine's latest reported search time
+	tcBase = tcInc = 0
+	if ARGS.tc:
+		b, _, i = ARGS.tc.partition('+')
+		tcBase, tcInc = int(float(b) * 1000), int(float(i or 0) * 1000)
+	clock = tcBase
+	lastTime = 0
 	def out(line):
 		sys.stdout.write(line + '\n')
 		sys.stdout.flush()
@@ -240,6 +258,20 @@ def run(conn, shell):
 				started = True
 			if l.endswith('$ ') or l.endswith('$'):
 				continue
+			if ARGS.tc and l.startswith('info'):
+				m = re.search(r' time (\d+)', l)
+				if m:
+					lastTime = int(m.group(1))
+			if ARGS.tc and l.startswith('bestmove'):
+				clock -= lastTime
+				if clock < 0:
+					log('flag fall: %d ms over' % -clock)
+					sys.stderr.write('bridge: flag fall, %d ms over\n' % -clock)
+					if ARGS.flags:
+						with open(ARGS.flags, 'a') as f:
+							f.write('%s %d\n' % (os.path.basename(ARGS.engine), -clock))
+					clock = 0
+				clock += tcInc
 			if waiting and l.startswith(waiting):
 				waiting = None
 				if l.startswith('readyok') and held and held[0] == '#isready-internal':
@@ -261,6 +293,11 @@ def run(conn, shell):
 				waiting = 'readyok'
 				held.insert(0, '#isready-internal')
 				continue
+			if cmd == 'ucinewgame':
+				clock = tcBase
+			if ARGS.tc and cmd.startswith('go'):
+				cmd = 'go wtime %d btime %d winc %d binc %d' % (clock, clock, tcInc, tcInc)
+				lastTime = 0
 			conn.send_line(cmd)
 			if cmd == 'quit':
 				time.sleep(0.5)

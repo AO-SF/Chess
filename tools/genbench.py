@@ -11,7 +11,7 @@ tests = [
  ("ld16flsh", ["load16 r0 r2"], 16, 1),
  ("st8ram",   ["store8 r1 r0"], 16, 1),
  ("push/pop", ["push16 r0", "pop16 r0"], 8, 2),
- ("call/ret", ["call benchRet"], 8, 3),
+ ("call/ret", ["call benchRet"], 8, 2),  # relative call (1 instruction) + ret
  ("skip",     ["skip0 r3", "mov r0 r1"], 8, 1),
  ("noskip",   ["skip1 r3", "mov r0 r1"], 8, 2),
  ("cmps",     ["cmps r0 r1 r2"], 16, 1),

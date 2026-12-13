@@ -55,6 +55,10 @@ e.g. `cutechess-cli -engine cmd="python3 tools/bridge.py --serial /dev/ttyACM0" 
 at the shell, filters out the prompt, echo and kernel log lines, rewrites positions as a FEN plus the last few moves
 (to fit the terminal's line length while still showing repetitions), and sends one command at a time.
 
+`--emu --board-clock --tc BASE+INC` plays in board time: aosf-emu's clock then runs at the Arduino's speed
+(ArduinoOS a0b8bbe, within about 2% of the board), and the bridge keeps the engine's game clock itself, charging
+each move the time in the engine's final `info nodes N time T` line.
+
 ## Tests
 
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator
@@ -62,7 +66,8 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
 - `tests/selfplay.py [games] [depth] [bridge args]` - plays against a random mover through the bridge
 - `tests/bench.sh [depth] [engine]` - searches a fixed set of positions and reports nodes and VM instructions
 - `tests/match.sh A B [games] [nodes] [concurrency]` - plays two engine binaries against each other in the
-  emulator with fastchess at a node limit per move
+  emulator with fastchess at a node limit per move, or with `TC=120+1` at a time control in board time
+  (about 15 minutes for 1000 games at 120+1)
 - `tools/profile.py "position startpos" "go depth 4"` - runs commands in the emulator and shows where the VM
   instructions went, by function and by label
 
@@ -110,7 +115,8 @@ Measured so far (1000 nodes a move, fastchess through the bridge): the fitted pi
 +47 +/- 24 Elo over the simplified evaluation tables. All six structure terms are worth about +36 at equal
 nodes, but cost about 23% more VM instructions per node. At equal time (the other engine given that many more
 nodes, 800 games each): all six terms 0 +/- 19, passed pawns alone (7% dearer) -3 +/- 17, passed pawns plus
-the two king terms (11% dearer) +21 +/- 19, so that set is the default.
+the two king terms (11% dearer) +21 +/- 19, so that set is the default. A bishop pair bonus (refitted with it:
+27/54) was +5 +/- 16 at 1000 nodes but -12 +/- 15 at 120+1 in board time (1000 games each), so it was left out.
 
 ## Speed
 
