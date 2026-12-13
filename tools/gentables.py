@@ -133,10 +133,13 @@ def main():
 	if os.path.exists(path):
 		w = json.load(open(path))
 		mg, eg = w['mg'], w['eg']
+		tempo = w.get('tempo', 0)
 		out.append('; values from tools/evalweights.json' + (': ' + w['source'] if 'source' in w else ''))
 	else:
 		mg, eg = default_weights()
+		tempo = 0
 		out.append('; values from the simplified evaluation function tables')
+	out.append('const EvalTempo %d ; bonus for the side to move' % tempo)
 	table = [0] * (6 * 256)  # words
 	for letter, t in TYPES.items():
 		for colour in (0, 1):

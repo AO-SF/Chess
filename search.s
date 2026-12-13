@@ -3,12 +3,13 @@
 ;
 ; Each search/qsearch call has a frame on the stack (fp points at it), followed by its move list (generated
 ; onto the stack), then per move the saved state while the child is searched:
-;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key]
+;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key] [eval]
 ;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key] [undo] ([child score])
 ; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
 ; histKeys for positions before the root) scores 0.
-; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (in generated order), 2 = quiescence
-; captures (no quiet stage follows).
+; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (killers first, then in generated
+; order), 2 = quiescence captures (no quiet stage follows), 3 = searching a null move (so the child doesn't
+; try another).
 
 const Inf 32000
 const NegInf 33536 ; -32000
@@ -24,7 +25,7 @@ const MaxDepth 40
 const TickInterval 64 ; check the time every this many nodes
 
 const FAlpha 2
-const FrameSize 22
+const FrameSize 24
 
 aw fp 1
 ab ply 1
@@ -46,6 +47,11 @@ aw rootBestMove 1
 const HistMax 8
 aw histKeys HistMax ; keys of the game's positions, newest (the root) first
 ab histCount 1
+const KillerPlies 16
+aw killers 32 ; two killer moves (quiet moves that caused a beta cutoff) per ply, for plies below KillerPlies
+const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
+const RfpMargin 150 ; reverse futility margin per ply of depth
+const FutilityMargin 250 ; depth 1: skip quiet moves when eval+this can't reach alpha
 aw ramMax 1 ; highest stack pointer seen in the search
 
 db infoDepthStr 'info depth ',0
@@ -83,6 +89,19 @@ mov r1 0
 store16 r0 r1
 mov r0 ramMax
 store16 r0 r6
+; clear the killers
+mov r0 killers
+mov r1 0
+mov r2 KillerPlies
+label rootClearKillers
+store16 r0 r1
+inc2 r0
+store16 r0 r1
+inc2 r0
+dec r2
+cmp r3 r2 r2
+skipeqz r3
+jmp rootClearKillers
 ; Root moves: generate them all onto the stack, then compact the legal ones down to [rootStart,rootEnd).
 ; They stay there for the whole search, the best so far moved to the front after each iteration.
 call sideInCheck
@@ -432,10 +451,16 @@ pop16 r1
 mov r5 stm
 load8 r5 r5
 cmp r5 r5 r5
-skipneqz r5
+skipeqz r5
+jmp evaluateBlack
+mov r5 EvalTempo
+add r0 r0 r5
 ret
+label evaluateBlack
 mov r5 0
 sub r0 r5 r0
+mov r5 EvalTempo
+add r0 r0 r5
 ret
 
 ; nodeTick() - counts a node, and sets stopFlag when out of time. Preserves r0-r4.
@@ -614,6 +639,7 @@ push16 r3 ; in check
 mov r3 hashKey
 load16 r3 r3
 push16 r3 ; hash key
+push16 r2 ; eval
 mov r4 fp
 load16 r4 r4
 mov r5 r4
@@ -717,6 +743,136 @@ load16 r1 r4
 inc r1
 store16 r4 r1
 label searchNoExtension
+call evaluate
+push16 r0 ; eval
+; Pruning, when not in check (r0=eval, r4=frame):
+mov r4 fp
+load16 r4 r4
+mov r5 r4
+inc18 r5
+load16 r1 r5 ; in check
+cmp r1 r1 r1
+skipeqz r1
+jmp searchGen
+mov r5 r4
+inc4 r5
+load16 r1 r5 ; beta
+mov r3 MateNear
+cmps r3 r1 r3
+skiplt r3
+jmp searchGen ; no pruning near mate scores
+inc2 r5
+load16 r2 r5 ; depth
+; reverse futility (static null move): at depth 1-3, if eval-RfpMargin*depth>=beta, assume a cutoff
+mov r3 3
+cmps r3 r2 r3
+skiple r3
+jmp searchNull
+mov r3 RfpMargin
+mul r3 r3 r2
+sub r3 r0 r3
+cmps r5 r3 r1
+skipge r5
+jmp searchNull
+mov r0 r3
+jmp searchReturn
+; null move: at depth>=2, if eval>=beta, let the opponent move twice; if that still fails high (searched
+; R=2 plies shallower, 3 from depth 7), cut off. Not after another null move (the parent's stage is 3), nor
+; with too little material.
+label searchNull
+mov r3 2
+cmps r3 r2 r3
+skipge r3
+jmp searchGen
+cmps r3 r0 r1
+skipge r3
+jmp searchGen
+mov r3 phase
+load8 r3 r3
+mov r5 NullMinPhase
+cmp r3 r3 r5
+skipge r3
+jmp searchGen
+load16 r3 r4 ; parent's frame
+cmp r5 r3 r3
+skipneqz r5
+jmp searchNullOk ; (the root has no frame)
+inc16 r3
+load16 r3 r3
+mov r5 3
+cmp r3 r3 r5
+skipneq r3
+jmp searchGen
+label searchNullOk
+mov r5 r4
+inc16 r5
+mov r3 3
+store16 r5 r3 ; our stage=3 while the null move is searched
+call stateSave
+mov r0 epSq
+mov r3 0
+store16 r0 r3
+mov r0 stm
+load8 r3 r0
+mov r5 1
+xor r3 r3 r5
+store8 r0 r3
+mov r0 hashKey
+load16 r3 r0
+mov r5 HashSide
+xor r3 r3 r5
+store16 r0 r3
+mov r0 ply
+load8 r3 r0
+inc r3
+store8 r0 r3
+; child: search(-beta, -beta+1, depth-1-R)
+mov r0 0
+sub r0 r0 r1 ; -beta
+mov r1 r0
+inc r1
+dec3 r2
+mov r3 4
+cmps r3 r2 r3
+skiplt r3 ; R=3 when depth-3>=4
+dec r2
+call search
+mov r3 0
+sub r3 r3 r0 ; null move score
+mov r0 ply
+load8 r1 r0
+dec r1
+store8 r0 r1
+mov r0 stm
+load8 r1 r0
+mov r5 1
+xor r1 r1 r5
+store8 r0 r1
+call stateRestore ; (keeps r3)
+mov r4 fp
+load16 r4 r4
+mov r5 r4
+inc16 r5
+mov r0 0
+store16 r5 r0 ; stage 0 again
+mov r0 stopFlag
+load8 r0 r0
+cmp r0 r0 r0
+skipeqz r0
+jmp searchReturnZero
+mov r5 r4
+inc4 r5
+load16 r1 r5 ; beta
+cmps r0 r3 r1
+skipge r0
+jmp searchGen
+mov r0 r3 ; fail high (don't return an unproven mate score)
+mov r5 MateNear
+cmps r5 r0 r5
+skiplt r5
+mov r0 r1
+jmp searchReturn
+label searchGen
 mov r4 fp
 load16 r4 r4
 mov r5 r4
@@ -770,7 +926,87 @@ inc10 r5
 load16 r0 r5
 inc r0
 store16 r5 r0
-; child: search(-beta, -alpha, depth-1)
+; Child search, with late move reductions and PVS. R (pushed while the child is searched): quiet moves from
+; the 4th legal move on at depth>=3, not in check, are searched 1 ply shallower (2 from the 10th). Every move
+; after the first gets a null window (-alpha-1,-alpha), except in qsearch. A null window or reduced search
+; that beats alpha is searched again, at full depth with the full window.
+mov r3 0
+mov r5 r4
+inc16 r5
+load16 r1 r5 ; stage
+mov r2 1
+cmp r2 r1 r2
+skipeq r2
+jmp searchNoReduce
+inc2 r5
+load16 r1 r5 ; in check
+cmp r2 r1 r1
+skipeqz r2
+jmp searchNoReduce
+mov r5 r4
+inc6 r5
+load16 r1 r5 ; depth
+mov r2 3
+cmps r2 r1 r2
+skipge r2
+jmp searchNoReduce
+mov r2 4
+cmp r2 r0 r2 ; legal
+skipge r2
+jmp searchNoReduce
+mov r3 1
+mov r2 10
+cmp r2 r0 r2
+skiplt r2
+mov r3 2
+label searchNoReduce
+push16 r3 ; R
+mov r5 r4
+inc2 r5
+load16 r1 r5 ; alpha
+inc2 r5
+load16 r0 r5 ; beta
+inc2 r5
+load16 r2 r5 ; depth
+dec r2
+sub r2 r2 r3
+call searchIsPvsMove
+cmp r3 r3 r3
+skipeqz r3
+jmp searchWindowFull
+mov r0 r1
+inc r0 ; null window: beta=alpha+1
+label searchWindowFull
+mov r3 0
+sub r0 r3 r0
+sub r1 r3 r1
+call searchChild
+; search again?
+mov r4 fp
+load16 r4 r4
+mov r5 r4
+inc2 r5
+load16 r1 r5 ; alpha
+cmps r2 r0 r1
+skipgt r2
+jmp searchChildDone ; score<=alpha
+mov r5 r6
+dec2 r5
+load16 r3 r5 ; R
+cmp r2 r3 r3
+skipeqz r2
+jmp searchResearch
+call searchIsPvsMove
+cmp r3 r3 r3
+skipeqz r3
+jmp searchChildDone ; it was a full window
+mov r5 r4
+inc4 r5
+load16 r1 r5 ; beta
+cmps r2 r0 r1
+skiplt r2
+jmp searchChildDone ; fails high anyway
+label searchResearch
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
@@ -782,17 +1018,9 @@ dec r2
 mov r3 0
 sub r0 r3 r0
 sub r1 r3 r1
-mov r5 ply
-load8 r3 r5
-inc r3
-store8 r5 r3
-call search
-mov r5 ply
-load8 r3 r5
-dec r3
-store8 r5 r3
-mov r3 0
-sub r0 r3 r0
+call searchChild
+label searchChildDone
+dec2 r6 ; drop R
 push16 r0
 ; take back: [move] [state (5 words)] [undo] [child score]
 mov r0 r6
@@ -834,6 +1062,37 @@ jmp searchNext
 store16 r5 r3
 jmp searchNext
 label searchCutoff
+; a quiet move that cut off becomes the first killer for this ply (the old first becomes the second)
+mov r5 r4
+inc16 r5
+load16 r0 r5 ; stage
+mov r1 1
+cmp r0 r0 r1
+skipeq r0
+jmp searchCutoffDone
+mov r0 ply
+load8 r0 r0
+mov r1 KillerPlies
+cmp r1 r0 r1
+skiplt r1
+jmp searchCutoffDone
+mov r1 2
+shl r0 r0 r1
+mov r1 killers
+add r0 r0 r1 ; &killers[ply][0]
+mov r1 r4
+inc12 r1
+load16 r1 r1
+dec2 r1
+load16 r1 r1 ; the move (just before the cursor)
+load16 r2 r0
+cmp r5 r1 r2
+skipneq r5
+jmp searchCutoffDone ; already the first
+store16 r0 r1
+inc2 r0
+store16 r0 r2
+label searchCutoffDone
 mov r0 r3
 jmp searchReturn
 label searchIllegal
@@ -856,23 +1115,64 @@ load16 r0 r5 ; stage
 cmp r1 r0 r0
 skipeqz r1
 jmp searchDone
-; quiet moves next
-mov r0 1
+; Futility pruning: at depth 1, not in check, if eval+FutilityMargin<=alpha no quiet move is likely to
+; reach alpha, so skip them. The result is then at most max(best, eval+margin), an upper bound (and with no
+; legal captures it's not mate or stalemate: we haven't looked).
+inc2 r5
+load16 r0 r5 ; in check
+cmp r1 r0 r0
+skipeqz r1
+jmp searchQuiets
+mov r5 r4
+inc6 r5
+load16 r0 r5 ; depth
+mov r1 1
+cmp r1 r0 r1
+skipeq r1
+jmp searchQuiets
+mov r5 r4
+inc22 r5
+load16 r0 r5 ; eval
+mov r1 FutilityMargin
+add r0 r0 r1
+mov r5 r4
+inc2 r5
+load16 r1 r5 ; alpha
+cmps r1 r0 r1
+skiple r1
+jmp searchQuiets
+mov r5 r4
+inc8 r5
+load16 r1 r5 ; best
+cmps r2 r0 r1
+skiple r2
 store16 r5 r0
+inc2 r5
+mov r0 1
+store16 r5 r0 ; legal (as far as we know)
+jmp searchDone
+; quiet moves next: generate them over the captures' space, then bring the killer moves to the front
+label searchQuiets
+mov r5 r4
+inc16 r5
+mov r0 1
+store16 r5 r0 ; stage 1
 inc2 r5
 load16 r0 r5
 mov r1 inCheck
-store8 r1 r0
+store8 r1 r0 ; (for castling)
 mov r6 r4
-inc22 r6
+inc24 r6
 mov r5 r4
 inc12 r5
 store16 r5 r6
 call genQuiets
 mov r4 fp
 load16 r4 r4
-inc14 r4
-store16 r4 r6
+mov r5 r4
+inc14 r5
+store16 r5 r6
+call killersFirst
 jmp searchNext
 ; All moves searched: return the best score, or mate/stalemate if there were no legal moves
 label searchDone
@@ -944,4 +1244,93 @@ label histPushStore
 mov r0 hashKey
 load16 r0 r0
 store16 r2 r0
+ret
+
+; killersFirst() - (r4=frame) moves this ply's killer moves, if they are among the quiet moves just generated
+; in [cursor,end), to the front of them, the first killer first
+label killersFirst
+mov r0 ply
+load8 r0 r0
+mov r1 KillerPlies
+cmp r1 r0 r1
+skiplt r1
+ret
+mov r1 2
+shl r0 r0 r1
+mov r1 killers
+add r0 r0 r1
+push16 r0
+load16 r3 r0
+mov r1 r4
+inc12 r1
+load16 r1 r1 ; cursor
+call killerToFront
+pop16 r0
+inc2 r0
+load16 r3 r0
+; fall through
+; killerToFront(r1=position, r3=move, r4=frame) - if the move is in [position,end), swaps it with the move at
+; position, and returns r1=position+2; else returns r1=position
+label killerToFront
+cmp r0 r3 r3
+skipneqz r0
+ret ; no killer
+mov r2 r1
+mov r5 r4
+inc14 r5
+load16 r5 r5 ; end
+label killerToFrontLoop
+cmp r0 r2 r5
+skiplt r0
+ret ; not found
+load16 r0 r2
+cmp r0 r0 r3
+skipneq r0
+jmp killerToFrontFound
+inc2 r2
+jmp killerToFrontLoop
+label killerToFrontFound
+load16 r0 r1
+store16 r2 r0
+store16 r1 r3
+inc2 r1
+ret
+
+; searchChild(r0=alpha, r1=beta, r2=depth) - searches the position after a move, one ply further from the root,
+; returning r0=the score from our point of view (the child's negated)
+label searchChild
+mov r5 ply
+load8 r3 r5
+inc r3
+store8 r5 r3
+call search
+mov r5 ply
+load8 r3 r5
+dec r3
+store8 r5 r3
+mov r3 0
+sub r0 r3 r0
+ret
+
+; searchIsPvsMove() - (r4=frame) returns r3=0 if the current move gets a null window first (not the first legal
+; move, and not in qsearch), else 1. Preserves r0-r2, r4.
+label searchIsPvsMove
+mov r5 r4
+inc16 r5
+load16 r3 r5 ; stage
+mov r5 2
+cmp r3 r3 r5
+skipneq r3
+jmp searchIsPvsMoveNo
+mov r5 r4
+inc10 r5
+load16 r3 r5 ; legal
+mov r5 1
+cmp r3 r3 r5
+skipgt r3
+jmp searchIsPvsMoveNo
+mov r3 0
+ret
+label searchIsPvsMoveNo
+mov r3 1
 ret
