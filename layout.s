@@ -1,0 +1,16 @@
+; layout.s - the board and the line buffer, laid out after all the other variables (it is required last)
+;
+; The board must be at 0x8100 (BoardBase): squares are pointers whose low byte is the 0x88 index. ramPad
+; fills the space after the other variables, and build.sh checks the result: when a variable is added or
+; removed elsewhere, change ramPad by the opposite amount.
+; padLow/padHigh are off-board bytes either side, so that knight jumps from any square stay in our RAM.
+ab ramPad 32
+ab padLow 33
+ab board 128
+ab padHigh 25
+ab wList 17
+ab wCount 1
+ab bList 17
+ab bCount 1
+; lineBuf comes last: the command loop puts the stack just after it, and the search starts the stack at it
+ab lineBuf LineBufSize

@@ -60,6 +60,7 @@ requireend gen.s
 requireend perft.s
 requireend search.s
 requireend tables.s
+requireend layout.s ; last: see the RAM layout below
 
 const BoardBase 33024 ; 0x8100
 const BoardEnd 33152 ; 0x8180
@@ -87,8 +88,9 @@ const FlagKindMask 34952 ; 0x8888
 
 const LineBufSize 197
 
-; RAM. The order matters: everything up to padLow must total 0xDF bytes, so that board lands at 0x8100
-; (checked at start up). lineBuf takes up the slack.
+; RAM. Variables are laid out from 0x8000 in source order: these, then those of the other files, then
+; layout.s (required last) which pads up to the board at 0x8100 and puts the line buffer last, where the
+; search's stack can reuse it (see commandGo). build.sh checks the board's address.
 ab stm 1 ; 0 white to move, 1 black
 ab castle 1 ; castling rights: 1 white king side, 2 white queen side, 4 black king side, 8 black queen side
 ab phase 1 ; game phase: the sum of the pieces' phase weights (stateSave saves it with castle as one word)
@@ -103,14 +105,6 @@ ab mkPiece 1
 aw nodes 2 ; 32 bit node/leaf count (big endian, as int32 library)
 aw readOffset 2 ; 32 bit offset into stdin, for when it is a file
 ab echoOff 1 ; we turned terminal echo off
-ab lineBuf LineBufSize
-ab padLow 33
-ab board 128
-ab padHigh 25
-ab wList 17
-ab wCount 1
-ab bList 17
-ab bCount 1
 
 db startposFen 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',0
 db badLayoutStr 'error: board not at 0x8100\n',0
@@ -174,6 +168,10 @@ call setRamLimit
 ; with r0 pointing after the word (and any spaces) and returns to commandLoop with a jmp.
 dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandLoop, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
 label commandLoop
+; the stack starts afresh above the line buffer for each command
+mov r6 lineBuf
+mov r0 LineBufSize
+add r6 r6 r0
 call readLine
 cmp r1 r0 r0
 skipneqz r1
@@ -252,8 +250,11 @@ mov r0 readyStr
 call puts0
 jmp commandLoop
 
+; go: parse the limits, then search with the stack starting at the line buffer, which isn't needed any more
 label commandGo
 call goCommand
+mov r6 lineBuf
+call rootSearch
 jmp commandLoop
 
 label commandD

@@ -1,4 +1,4 @@
-; go.s - the UCI 'go' command: parses its arguments and sets the depth and time limits, then searches
+; go.s - the UCI 'go' command's arguments: sets the depth, node and time limits for the search
 
 aw goNum 2 ; 32 bit
 aw goTime 2 ; 32 bit: our clock
@@ -304,6 +304,5 @@ mov r0 timeLimit
 mov r1 0
 store16 r0 r1
 label goTimeDone
-call rootSearch
 ret
 

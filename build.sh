@@ -7,7 +7,14 @@ cd "$(dirname "$0")"
 AOS="${AOS:-/home/dan/Documents/Programming/ArduinoOS}"
 for prog in chess bench; do
 	[ -f "$prog.s" ] || continue
-	out=$("$AOS/bin/aosf-asm" -I"$AOS/src/userspace/bin" "$prog.s" "$prog" 2>&1) || { echo "$out"; exit 1; }
+	out=$("$AOS/bin/aosf-asm" --verbose -I"$AOS/src/userspace/bin" "$prog.s" "$prog" 2>&1) || { echo "$out" | grep -v '^\s'; exit 1; }
+	# the engine's board must be at 0x8100 (see layout.s)
+	if [ "$prog" = chess ]; then
+		at=$(echo "$out" | grep -o 'symbol=board, ramOffset=[0-9A-F]*' | sed 's/.*=//')
+		if [ "$at" != 8100 ]; then
+			echo "error: board at 0x$at, not 0x8100: change ramPad in layout.s by $((0x8100 - 0x$at))"; exit 1
+		fi
+	fi
 	# The assembler merges a db/dw line into another holding the same bytes: fatal for a table spread over
 	# several lines, which must stay contiguous
 	if echo "$out" | grep -E '^MERGE (evalTable|castleMaskTable|pieceRankTable)'; then
