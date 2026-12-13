@@ -70,12 +70,16 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
   pseudo-legal; a move leaving the king attacked is rejected after making it.
 - **Evaluation:** tapered: middle game and end game sums of piece-square values (material included), blended
   by the game phase, all kept incrementally by `makeMove`. The tables are words in the program (no RAM),
-  fitted to ronitron's training data (below).
+  fitted to ronitron's training data (below). Optionally a pawn and king structure score too (`struct.s`):
+  passed, doubled, isolated and connected pawns, king files without pawns and the pawn shield, computed from
+  per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
+  and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
 - **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning), check extensions,
-  null move pruning, reverse futility and futility pruning, late move reductions, killer moves, MVV-LVA
-  capture ordering, iterative deepening, and repetition detection with a 16 bit hash. No transposition table
-  (no RAM for one).
-- **RAM:** about 0x1BD bytes of variables, board and piece lists, then the line buffer and the stack (search
+  null move pruning, reverse futility and futility pruning, late move reductions, iterative deepening with
+  the previous iteration's principal variation searched first, killer moves, MVV-LVA capture ordering, and
+  repetition detection with a 16 bit hash. A triangular PV table (72 bytes) gives the whole line in the info
+  output. No transposition table (no RAM for one).
+- **RAM:** about 0x200 bytes of variables, board, piece lists and the PV table, then the line buffer and the stack (search
   frames and move lists, roughly 100-150 bytes a ply); the search starts its stack at the line buffer, as the
   command has been parsed by then. The search stops going deeper (returning the static eval) once the stack
   nears `RamLimit` bytes, since ArduinoOS keeps every process's RAM in one shared 2.5 KB `/tmp` (on the board
@@ -89,10 +93,16 @@ ronitron's search score and the game result), minimising the Texel loss (sigmoid
 of the two) by Gauss-Newton. `gn.py OUT.npz` fits; `tojson.py OUT.npz ../evalweights.json` writes the values
 for `gentables.py`. `--extras` adds candidate terms (pawn structure, bishop pair, rook files, king shelter...)
 to measure how much each would improve the fit, before deciding whether one is worth its cost on the board.
+`tools/genstruct.py` turns the weights of the structure terms (`extras` in `evalweights.json`) into
+`struct.s`, leaving out the code for terms without a weight.
+
+Measured so far (1000 nodes a move, fastchess through the bridge): the fitted piece-square tables were worth
++47 +/- 24 Elo over the simplified evaluation tables. All six structure terms are worth about +36 at equal
+nodes, but cost about 23% more VM instructions per node, which leaves +9 +/- 23 at equal time.
 
 ## Speed
 
 On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
 the same (~11 us, call/ret ~13 us each), so the measure is simply VM instructions: `aosf-emu --count`,
-`tests/bench.sh`, and `tools/profile.py` for where they go. The engine needs about 500 per perft leaf and 1400
-per search node, so it searches roughly 65 nodes a second there.
+`tests/bench.sh`, and `tools/profile.py` for where they go. The engine needs about 500 per perft leaf and 1500
+per search node, so it searches roughly 60 nodes a second there.
