@@ -1,0 +1,498 @@
+; make.s - making and taking back moves, with the incremental score and hash key
+
+; pstGet(r0=piece, r1=square pointer) - returns r0=biased piece-square value. Only uses r0 and r5.
+label pstGet
+mov r5 15
+and r0 r0 r5
+mov r5 7
+shl r0 r0 r5
+add r0 r0 r1
+mov r5 pstTable
+add r0 r0 r5
+mov r5 BoardBase
+sub r0 r0 r5
+load8 r0 r0
+ret
+
+; matGet(r0=piece) - returns r0=material value (white's point of view). Only uses r0 and r5.
+label matGet
+mov r5 15
+and r0 r0 r5
+add r0 r0 r0
+mov r5 matTable
+add r0 r0 r5
+load16 r0 r0
+ret
+
+; scoreAdd(r0=value) - score+=value. Only uses r0 and r5.
+label scoreAdd
+mov r5 score
+load16 r5 r5
+add r0 r0 r5
+mov r5 score
+store16 r5 r0
+ret
+
+; hashToggle(r0=piece, r1=square pointer) - hashKey^=key(piece, square). The keys are computed (an odd multiply
+; and an xorshift of piece and square, so distinct for each pair) rather than read from a table, as reading progmem
+; is slow on the hardware. Only uses r0 and r5.
+aw hashKey 1
+const HashSide 23387 ; toggled when the side to move changes
+label hashToggle
+mov r5 15
+and r0 r0 r5
+mov r5 8
+shl r0 r0 r5
+add r0 r0 r1
+mov r5 40503
+mul r0 r0 r5
+mov r5 7
+shr r5 r0 r5
+xor r0 r0 r5
+mov r5 hashKey
+load16 r5 r5
+xor r0 r0 r5
+mov r5 hashKey
+store16 r5 r0
+ret
+
+; castleRookSquares(r0=king's to pointer) - returns r0=rook from pointer, r1=rook to pointer
+label castleRookSquares
+mov r1 r0
+skip2 r0 ; g file (6) has bit 2 set, c file (2) not
+jmp castleRookSquaresQueen
+inc r0
+dec r1
+ret
+label castleRookSquaresQueen
+dec2 r0
+inc r1
+ret
+
+; makeMove(r0=move) - makes the move, returns r0=undo information for unmakeMove: (index<<8)|captured byte.
+; Callers save and restore castle, epSq and score themselves.
+aw mkUndo 1
+label makeMove
+mov r1 mkMove
+store16 r1 r0
+mov r5 119
+and r1 r0 r5
+mov r5 BoardBase
+or r1 r1 r5 ; r1=to
+mov r5 8
+shr r2 r0 r5
+mov r5 119
+and r2 r2 r5
+mov r5 BoardBase
+or r2 r2 r5 ; r2=from
+mov r5 mkTo
+store16 r5 r1
+mov r5 mkFrom
+store16 r5 r2
+load8 r3 r2 ; r3=piece
+mov r5 mkPiece
+store8 r5 r3
+load8 r4 r1 ; r4=captured byte
+mov r5 mkUndo
+store16 r5 r4
+mov r5 epSq
+mov r0 0
+store16 r5 r0
+; castling rights
+mov r5 castle
+load8 r0 r5
+cmp r0 r0 r0
+skipneqz r0
+jmp makeMoveCastleDone
+mov r5 castleMaskTable
+add r0 r2 r5
+mov r5 BoardBase
+sub r0 r0 r5
+load8 r0 r0
+mov r5 castle
+load8 r5 r5
+and r0 r0 r5
+mov r5 castle
+store8 r5 r0
+mov r5 castleMaskTable
+add r0 r1 r5
+mov r5 BoardBase
+sub r0 r0 r5
+load8 r0 r0
+mov r5 castle
+load8 r5 r5
+and r0 r0 r5
+mov r5 castle
+store8 r5 r0
+label makeMoveCastleDone
+mov r0 r3
+call hashToggle
+push16 r1
+mov r1 r2
+mov r0 r3
+call hashToggle
+pop16 r1
+; score+=pst(piece,to)-pst(piece,from)
+mov r0 r3
+call pstGet
+push16 r0
+mov r0 r3
+push16 r1
+mov r1 r2
+call pstGet
+pop16 r1
+pop16 r5
+sub r0 r5 r0
+call scoreAdd
+; capture?
+skip6 r4
+jmp makeMoveCapture
+label makeMoveCaptureDone
+mov r0 Empty
+store8 r2 r0
+store8 r1 r3
+mov r0 r2
+mov r2 wList
+skip5 r3
+mov r2 bList
+call listMoveSq
+; special moves
+mov r0 mkMove
+load16 r0 r0
+skip3 r0
+jmp makeMoveFinish
+mov r5 FlagKindMask
+and r0 r0 r5
+mov r5 FlagDouble
+cmp r5 r0 r5
+skipneq r5
+jmp makeMoveDouble
+mov r5 FlagEp
+cmp r5 r0 r5
+skipneq r5
+jmp makeMoveEp
+mov r5 FlagCastle
+cmp r5 r0 r5
+skipneq r5
+jmp makeMoveCastle
+; promotion: 0x0808 Q, 0x0888 R, 0x8808 B, 0x8888 N
+mov r3 3
+mov r5 2184 ; 0x0888
+cmp r5 r0 r5
+skipneq r5
+mov r3 2
+mov r5 34824 ; 0x8808
+cmp r5 r0 r5
+skipneq r5
+mov r3 1
+mov r5 34952 ; 0x8888
+cmp r5 r0 r5
+skipneq r5
+mov r3 5
+mov r0 mkPiece
+load8 r0 r0
+mov r5 56
+and r0 r0 r5
+or r3 r3 r0 ; r3=new piece
+mov r1 mkTo
+load16 r1 r1
+store8 r1 r3
+mov r0 r3
+call hashToggle
+mov r0 mkPiece
+load8 r0 r0
+call hashToggle
+; score+=mat(new)-mat(pawn)+pst(new,to)-pst(pawn,to)
+mov r0 r3
+call matGet
+call scoreAdd
+mov r0 r3
+call pstGet
+call scoreAdd
+mov r0 mkPiece
+load8 r3 r0
+mov r0 r3
+call matGet
+mov r5 0
+sub r0 r5 r0
+call scoreAdd
+mov r0 r3
+call pstGet
+mov r5 0
+sub r0 r5 r0
+call scoreAdd
+jmp makeMoveFinish
+label makeMoveDouble
+; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
+mov r0 mkTo
+load16 r0 r0
+mov r1 16
+xor r0 r0 r1
+mov r1 epSq
+store16 r1 r0
+jmp makeMoveFinish
+label makeMoveEp
+; captured pawn is behind the to square
+mov r0 mkTo
+load16 r0 r0
+mov r1 mkPiece
+load8 r1 r1
+skip5 r1
+inc32 r0
+dec16 r0
+push16 r0
+mov r1 r0
+load8 r0 r0
+push16 r0
+call hashToggle
+mov r0 r6
+dec2 r0
+load16 r0 r0
+call matGet
+mov r5 0
+sub r0 r5 r0
+call scoreAdd
+pop16 r0
+pop16 r1
+push16 r1
+call pstGet
+mov r5 128
+sub r0 r5 r0
+call scoreAdd
+pop16 r0
+push16 r0
+call listRemove
+mov r1 8
+shl r0 r0 r1
+mov r1 Empty
+or r0 r0 r1
+mov r1 mkUndo
+store16 r1 r0
+pop16 r0
+mov r1 Empty
+store8 r0 r1
+jmp makeMoveFinish
+label makeMoveCastle
+mov r0 mkTo
+load16 r0 r0
+call castleRookSquares
+load8 r3 r0 ; rook
+push16 r0
+push16 r1
+mov r1 r0
+mov r0 r3
+call hashToggle ; rook leaves its square
+mov r1 r6
+dec2 r1
+load16 r1 r1
+mov r0 r3
+call hashToggle ; and arrives
+pop16 r1
+pop16 r0
+store8 r1 r3
+mov r2 Empty
+store8 r0 r2
+push16 r0
+push16 r1
+mov r2 wList
+skip5 r3
+mov r2 bList
+call listMoveSq
+pop16 r1
+mov r0 r3
+call pstGet
+call scoreAdd
+pop16 r1
+mov r0 r3
+call pstGet
+mov r5 0
+sub r0 r5 r0
+call scoreAdd
+label makeMoveFinish
+mov r0 stm
+load8 r1 r0
+mov r2 1
+xor r1 r1 r2
+store8 r0 r1
+mov r0 hashKey
+load16 r1 r0
+mov r2 HashSide
+xor r1 r1 r2
+store16 r0 r1
+mov r0 mkUndo
+load16 r0 r0
+ret
+label makeMoveCapture
+mov r0 r4
+call hashToggle
+; score-=mat(cap)+pst(cap,to)-128
+mov r0 r4
+call matGet
+push16 r0
+mov r0 r4
+call pstGet
+pop16 r5
+add r0 r0 r5
+mov r5 128
+sub r0 r0 r5
+mov r5 0
+sub r0 r5 r0
+call scoreAdd
+push16 r1
+push16 r2
+push16 r3
+push16 r4
+mov r0 r1
+call listRemove
+pop16 r4
+mov r1 8
+shl r0 r0 r1
+or r0 r0 r4
+mov r1 mkUndo
+store16 r1 r0
+pop16 r3
+pop16 r2
+pop16 r1
+jmp makeMoveCaptureDone
+
+; unmakeMove(r0=move, r1=undo) - takes back a move made by makeMove (castle, epSq and score are restored by
+; the caller)
+label unmakeMove
+mov r2 mkMove
+store16 r2 r0
+mov r2 mkUndo
+store16 r2 r1
+mov r2 stm
+load8 r3 r2
+mov r4 1
+xor r3 r3 r4
+store8 r2 r3
+mov r5 119
+and r1 r0 r5
+mov r5 BoardBase
+or r1 r1 r5 ; r1=to
+mov r5 8
+shr r2 r0 r5
+mov r5 119
+and r2 r2 r5
+mov r5 BoardBase
+or r2 r2 r5 ; r2=from
+load8 r3 r1 ; r3=piece
+; promotion: back to a pawn
+skip3 r0
+jmp unmakeMoveNotPromo
+mov r5 2048 ; 0x0800
+and r5 r0 r5
+cmp r5 r5 r5
+skipneqz r5
+jmp unmakeMoveNotPromo
+mov r5 56
+and r3 r3 r5
+mov r5 4
+or r3 r3 r5
+label unmakeMoveNotPromo
+store8 r2 r3
+mov r5 mkPiece
+store8 r5 r3
+push16 r1
+mov r0 r1
+mov r1 r2
+mov r2 wList
+skip5 r3
+mov r2 bList
+call listMoveSq
+pop16 r1
+; captured piece
+mov r0 mkUndo
+load16 r0 r0
+store8 r1 r0
+skip6 r0
+jmp unmakeMoveCapture
+label unmakeMoveCaptureDone
+mov r0 mkMove
+load16 r0 r0
+skip3 r0
+ret
+mov r5 FlagKindMask
+and r0 r0 r5
+mov r5 FlagEp
+cmp r5 r0 r5
+skipneq r5
+jmp unmakeMoveEp
+mov r5 FlagCastle
+cmp r5 r0 r5
+skipeq r5
+ret
+; castling: rook back
+mov r0 r1
+call castleRookSquares
+load8 r3 r1
+store8 r0 r3
+mov r2 Empty
+store8 r1 r2
+mov r2 r0
+mov r0 r1
+mov r1 r2
+mov r2 wList
+skip5 r3
+mov r2 bList
+jmp listMoveSq
+label unmakeMoveEp
+mov r0 r1
+mov r1 mkPiece
+load8 r1 r1
+mov r2 BP
+skip5 r1
+mov r2 WP
+skip5 r1
+inc32 r0
+dec16 r0
+store8 r0 r2
+mov r1 mkUndo
+load16 r1 r1
+mov r2 8
+shr r1 r1 r2
+jmp listRestore
+label unmakeMoveCapture
+mov r2 8
+shr r0 r0 r2
+mov r2 r1
+mov r1 r0
+mov r0 r2
+call listRestore
+jmp unmakeMoveCaptureDone
+
+; stateSave() - pushes castle, epSq, score and hashKey (as words) for stateRestore. Preserves r0, r2-r4.
+label stateSave
+pop16 r5 ; return address
+mov r1 castle
+load8 r1 r1
+push16 r1
+mov r1 epSq
+load16 r1 r1
+push16 r1
+mov r1 score
+load16 r1 r1
+push16 r1
+mov r1 hashKey
+load16 r1 r1
+push16 r1
+mov r7 r5
+
+; stateRestore() - pops the state pushed by stateSave. Preserves r2-r4.
+label stateRestore
+pop16 r5 ; return address
+pop16 r0
+mov r1 hashKey
+store16 r1 r0
+pop16 r0
+mov r1 score
+store16 r1 r0
+pop16 r0
+mov r1 epSq
+store16 r1 r0
+pop16 r0
+mov r1 castle
+store8 r1 r0
+mov r7 r5
+

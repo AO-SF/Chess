@@ -150,56 +150,6 @@ mov r0 '\n'
 call putc0
 ret
 
-; stateSave() - pushes castle, epSq, score and hashKey (as words) for stateRestore. Preserves r0, r2-r4.
-label stateSave
-pop16 r5 ; return address
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
-mov r1 hashKey
-load16 r1 r1
-push16 r1
-mov r7 r5
-
-; stateRestore() - pops the state pushed by stateSave. Preserves r2-r4.
-label stateRestore
-pop16 r5 ; return address
-pop16 r0
-mov r1 hashKey
-store16 r1 r0
-pop16 r0
-mov r1 score
-store16 r1 r0
-pop16 r0
-mov r1 epSq
-store16 r1 r0
-pop16 r0
-mov r1 castle
-store8 r1 r0
-mov r7 r5
-
-; nodesInc() - nodes++ (32 bit)
-label nodesInc
-mov r0 nodes
-inc2 r0
-load16 r1 r0
-inc r1
-store16 r0 r1
-cmp r1 r1 r1
-skipeqz r1
-ret
-dec2 r0
-load16 r1 r0
-inc r1
-store16 r0 r1
-ret
-
 ; perft(r0=depth, at least 1) - adds the number of leaves at depth to nodes
 ; Stack: [depth] [moves...] [list start] then per move [cursor] [end] [depth] [move] [castle] [epSq] [score] [hash] [undo]
 label perft
