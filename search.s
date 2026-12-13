@@ -3,7 +3,8 @@
 ; Each search/qsearch call has a frame on the stack (fp points at it), followed by its move list (generated
 ; onto the stack), then per move the saved state while the child is searched:
 ;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key] [eval]
-;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key] [undo] ([child score])
+;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key, structMg, structEg] [undo]
+;   ([child score])
 ; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
 ; histKeys for positions before the root) scores 0.
 ; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (killers first, then in generated
@@ -240,7 +241,12 @@ mov r0 ply
 load8 r3 r0
 inc r3
 store8 r0 r3
-; child: search(-beta, -beta+1, depth-1-R)
+; child: search(-beta, -beta+1, depth-1-R) (beta and depth from the frame: stateSave clobbered r1)
+mov r5 r4
+inc4 r5
+load16 r1 r5 ; beta
+inc2 r5
+load16 r2 r5 ; depth
 mov r0 0
 sub r0 r0 r1 ; -beta
 mov r1 r0
@@ -377,7 +383,7 @@ mov r2 1
 mov r1 hashOff
 store8 r1 r2
 mov r0 r6
-dec12 r0
+dec16 r0
 load16 r0 r0 ; the move again
 call makeMove
 push16 r0
@@ -488,9 +494,9 @@ call searchChild
 label searchChildDone
 dec2 r6 ; drop R
 push16 r0
-; take back: [move] [state (5 words)] [undo] [child score]
+; take back: [move] [state (7 words)] [undo] [child score]
 mov r0 r6
-dec16 r0
+dec20 r0
 load16 r0 r0
 mov r1 r6
 dec4 r1
@@ -564,7 +570,7 @@ jmp searchReturn
 label searchIllegal
 pop16 r1
 mov r0 r6
-dec12 r0
+dec16 r0
 load16 r0 r0
 call unmakeMove
 call stateRestore
@@ -665,6 +671,17 @@ mov r5 r4
 inc8 r5
 load16 r0 r5
 jmp searchReturn
+; searchReturnZero/searchReturn: return 0 / r0 from a search or qsearch node, popping its frame
+label searchReturnZero
+mov r0 0
+label searchReturn
+mov r5 fp
+load16 r4 r5
+load16 r3 r4
+store16 r5 r3
+mov r6 r4
+ret
+
 ; A leaf goes to qsearch, which doesn't look for repetitions, so check here for one after a quiet move from a
 ; full-width node (captures and moves from qsearch can't repeat a position, and qsearch nodes don't keep the
 ; hash key).

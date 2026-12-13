@@ -101,6 +101,19 @@ mov r0 scoreMg
 store16 r0 r1
 mov r0 scoreEg
 store16 r0 r1
+mov r0 structMg
+store16 r0 r1
+mov r0 structEg
+store16 r0 r1
+mov r0 pm0 ; pawn masks
+mov r2 16
+label boardSetupMasks
+store8 r0 r1
+inc r0
+dec r2
+cmp r3 r2 r2
+skipeqz r3
+jmp boardSetupMasks
 mov r0 phase
 store8 r0 r1
 mov r0 stm
@@ -129,7 +142,7 @@ mov r0 BoardEnd
 cmp r0 r1 r0
 skipeq r0
 jmp boardSetupScoreLoop
-ret
+jmp structUpdate ; adds the pawn and king structure (from structMg/structEg 0)
 
 ; listRemove(r0=square pointer) - removes the piece on the square from its side's list (the board byte must
 ; still hold it), returns r0=its old list index. The list's last entry moves into the gap (so the king,

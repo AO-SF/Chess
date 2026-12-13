@@ -74,7 +74,7 @@ label perftRootRecurse
 call perft
 label perftRootPrint
 mov r0 r6
-dec14 r0
+dec18 r0
 load16 r0 r0
 call printMove
 mov r0 perftSepStr
@@ -106,7 +106,7 @@ store16 r0 r1
 label perftRootUndo
 pop16 r1
 mov r0 r6
-dec12 r0
+dec16 r0
 load16 r0 r0
 call unmakeMove
 call stateRestore
@@ -186,7 +186,7 @@ cmp r0 r0 r0
 skipeqz r0
 jmp perftUndo
 mov r0 r6
-dec16 r0
+dec20 r0
 load16 r0 r0
 dec r0
 cmp r1 r0 r0
@@ -199,7 +199,7 @@ call perft
 label perftUndo
 pop16 r1
 mov r0 r6
-dec12 r0
+dec16 r0
 load16 r0 r0
 call unmakeMove
 call stateRestore

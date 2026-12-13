@@ -51,16 +51,6 @@ label repetitionYes
 mov r0 1
 ret
 
-label searchReturnZero
-mov r0 0
-label searchReturn
-mov r5 fp
-load16 r4 r5
-load16 r3 r4
-store16 r5 r3
-mov r6 r4
-ret
-
 ; histReset() - the game history is just the current position
 label histReset
 mov r0 histCount

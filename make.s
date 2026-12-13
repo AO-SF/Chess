@@ -30,7 +30,7 @@ mov r5 hashOff
 load8 r5 r5
 cmp r5 r5 r5
 skipeqz r5
-jmp pieceOnOffEval
+jmp pieceOnOffNoHash
 mov r5 15
 and r2 r0 r5
 mov r5 8
@@ -46,6 +46,12 @@ load16 r5 r5
 xor r2 r2 r5
 mov r5 hashKey
 store16 r5 r2
+label pieceOnOffNoHash
+; pawns and kings also change the pawn and king structure (struct.s)
+skip2 r0
+jmp pieceOnOffEval ; B, R, Q
+skip0 r0
+jmp pieceOnOffStruct ; P, K (N has bit 0 set)
 label pieceOnOffEval
 ; r0=address of the [mg][eg] entry in evalTable: evalTable+(type-1)*512+colour*32+sq*4
 mov r5 8
@@ -100,6 +106,52 @@ pop16 r2
 pop16 r3
 ret
 
+; for pawns and kings: mark the structure as changed, and toggle a pawn's bit in pawnMasks
+label pieceOnOffStruct
+mov r5 structDirty
+mov r2 1
+store8 r5 r2
+skip1 r0
+call pawnToggle ; (pawn: bit 1 clear; king: set)
+jmp pieceOnOffEval
+
+; pawnToggle(r0=pawn, r1=square pointer) - toggles the pawn's bit in the pawn masks (pm0-pm15 in struct.s):
+; byte colour*8+rank, bit file.
+; Preserves r0-r4.
+label pawnToggle
+push16 r2
+push16 r3
+mov r2 r1
+mov r5 4
+shr r2 r2 r5
+mov r5 7
+and r2 r2 r5 ; rank
+mov r5 8
+and r5 r0 r5 ; colour*8
+or r2 r2 r5
+mov r5 pm0 ; pawnMasks (struct.s)
+add r2 r2 r5
+mov r5 7
+and r5 r1 r5 ; file
+mov r3 1
+shl r3 r3 r5
+load8 r5 r2
+xor r5 r5 r3
+store8 r2 r5
+pop16 r3
+pop16 r2
+ret
+
+; pawnToggleIf(r0=piece, r1=square pointer) - pawnToggle if the piece is a pawn. Preserves r0-r4.
+label pawnToggleIf
+mov r5 7
+and r5 r0 r5
+dec4 r5
+cmp r5 r5 r5
+skipneqz r5
+jmp pawnToggle
+ret
+
 ; phaseAdd(r0=piece) / phaseSub(r0=piece) - phase+=/-= the piece's phase weight. Only use r0 and r5.
 label phaseAdd
 mov r5 7
@@ -127,6 +179,9 @@ store8 r5 r0
 ret
 
 aw hashKey 1
+aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
+aw structEg 1
+ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 
@@ -154,6 +209,9 @@ aw mkUndo 1
 label makeMove
 mov r1 mkMove
 store16 r1 r0
+mov r1 structDirty
+mov r5 0
+store8 r1 r5
 mov r5 119
 and r1 r0 r5
 mov r5 BoardBase
@@ -341,6 +399,12 @@ load16 r1 r0
 mov r2 HashSide
 xor r1 r1 r2
 store16 r0 r1
+; a pawn or king moved, or a pawn was captured or promoted: update the structure score
+mov r0 structDirty
+load8 r0 r0
+cmp r0 r0 r0
+skipeqz r0
+call structUpdate
 mov r0 mkUndo
 load16 r0 r0
 ret
@@ -391,6 +455,10 @@ and r2 r2 r5
 mov r5 BoardBase
 or r2 r2 r5 ; r2=from
 load8 r3 r1 ; r3=piece
+push16 r0
+mov r0 r3
+call pawnToggleIf ; (not a promoted piece: it is no pawn)
+pop16 r0
 ; promotion: back to a pawn
 skip3 r0
 jmp unmakeMoveNotPromo
@@ -405,6 +473,11 @@ mov r5 4
 or r3 r3 r5
 label unmakeMoveNotPromo
 store8 r2 r3
+push16 r1
+mov r0 r3
+mov r1 r2
+call pawnToggleIf
+pop16 r1
 mov r5 mkPiece
 store8 r5 r3
 push16 r1
@@ -419,6 +492,8 @@ pop16 r1
 mov r0 mkUndo
 load16 r0 r0
 store8 r1 r0
+skip6 r0
+call pawnToggleIf ; a captured pawn back (Empty has bit 6 set)
 skip6 r0
 jmp unmakeMoveCapture
 label unmakeMoveCaptureDone
@@ -461,6 +536,11 @@ skip5 r1
 inc32 r0
 dec16 r0
 store8 r0 r2
+push16 r0
+mov r1 r0
+mov r0 r2
+call pawnToggle
+pop16 r0
 mov r1 mkUndo
 load16 r1 r1
 mov r2 8
@@ -476,8 +556,8 @@ call listRestore
 jmp unmakeMoveCaptureDone
 
 
-; stateSave() - pushes what makeMove changes but unmakeMove doesn't restore, for stateRestore: 5 words, the
-; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg and hashKey. Preserves r0, r2-r4.
+; stateSave() - pushes what makeMove changes but unmakeMove doesn't restore, for stateRestore: 7 words, the
+; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg, hashKey, structMg and structEg. Preserves r0, r2-r4.
 label stateSave
 pop16 r5 ; return address
 mov r1 castle
@@ -495,11 +575,23 @@ push16 r1
 mov r1 hashKey
 load16 r1 r1
 push16 r1
+mov r1 structMg
+load16 r1 r1
+push16 r1
+mov r1 structEg
+load16 r1 r1
+push16 r1
 mov r7 r5
 
 ; stateRestore() - pops the state pushed by stateSave. Preserves r2-r4.
 label stateRestore
 pop16 r5 ; return address
+pop16 r0
+mov r1 structEg
+store16 r1 r0
+pop16 r0
+mov r1 structMg
+store16 r1 r0
 pop16 r0
 mov r1 hashKey
 store16 r1 r0
