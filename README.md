@@ -24,7 +24,8 @@ after editing any file by hand).
   liveness analysis over the whole engine (through jumps, skips, calls and returns), and assembles the result to
   undo any skip the assembler rejects (one covering more than one machine instruction).
 
-So the engine needs ArduinoOS e7bcf34 or later (assembler and kernel). The evaluation's values come from
+So the engine needs ArduinoOS e7bcf34 or later (assembler and kernel); built with 30bb21b or later, whose assembler
+fuses skip+jmp and mov r0+syscall pairs into single instructions (5% fewer executed), it needs that kernel too. The evaluation's values come from
 `tools/evalweights.json` (see "Evaluation" below).
 
 build.sh also checks that the board landed at 0x8100: if a variable is added or removed, it says how much to
