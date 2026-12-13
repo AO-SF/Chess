@@ -35,6 +35,8 @@ db infoRamStr 'info string ram ',0
 
 ; rootSearch() - iterative deepening; prints info lines and bestmove
 label rootSearch
+mov r0 0
+call pvClear ; (row 0: no previous PV)
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
 mov r1 searchStart
@@ -165,6 +167,14 @@ jmp rootDepthDone
 load16 r4 r1
 inc2 r1
 store16 r0 r1
+; the first move is the previous iteration's best, whose PV the search follows (followPv, see search.s)
+load16 r2 rootStart
+inc2 r2
+cmp r2 r1 r2
+mov r3 0
+skipneq r2
+mov r3 1
+store8 followPv r3
 push16 r4
 call stateSave
 mov r0 hashOff

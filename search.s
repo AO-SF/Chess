@@ -3,13 +3,17 @@
 ; Each search/qsearch call has a frame on the stack (fp points at it), followed by its move list (generated
 ; onto the stack), then per move the saved state while the child is searched:
 ;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key] [eval]
+;          [PV move]
 ;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key, structMg, structEg] [undo]
 ;   ([child score])
 ; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
 ; histKeys for positions before the root) scores 0.
 ; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (killers first, then in generated
 ; order), 2 = quiescence captures (no quiet stage follows), 3 = searching a null move (so the child doesn't
-; try another).
+; try another), 4 = the previous iteration's PV move, first (see pv.s).
+; PV move ordering: while followPv is set, the nodes being searched are on the previous iteration's
+; principal variation (pvTable row 0, still intact while the first root move is searched). Such a node
+; searches that move first (stage 4) and skips it later, and searching any other move clears followPv.
 ;
 ; Pruning and reductions (when not in check): reverse futility and null move pruning before the moves,
 ; futility pruning of quiet moves at depth 1, late move reductions, and delta pruning in qsearch. PVS:
@@ -22,7 +26,7 @@ const NegMate 35536 ; -30000
 const MateNear 29800 ; scores beyond this are mates
 const MaxPly 40
 const FAlpha 2
-const FrameSize 24
+const FrameSize 26
 aw fp 1
 ab ply 1
 ab stopFlag 1
@@ -81,6 +85,8 @@ push16 r3 ; in check: not known (qsearch doesn't test), so 1 for moverInCheckFas
 load16 r3 hashKey
 push16 r3 ; hash key
 push16 r2 ; eval
+mov r3 0
+push16 r3 ; PV move: none
 load16 r4 fp
 mov r5 r4
 inc12 r5
@@ -153,6 +159,27 @@ store16 r4 r1
 label searchNoExtension
 call evaluate
 push16 r0 ; eval
+; on the previous iteration's PV: this node's move from it (0 when the line ends, which ends following it)
+load8 r3 followPv
+cmp r5 r3 r3
+skipneqz r5
+jmp searchPvPush ; (r3=0)
+load8 r3 ply
+cmp r5 r3 PvPlies
+skiplt r5
+jmp searchPvEnd
+shl r3 r3 1
+mov r5 pvTable
+add r3 r3 r5
+load16 r3 r3 ; pvTable row 0, entry ply
+cmp r5 r3 r3
+skipeqz r5
+jmp searchPvPush
+label searchPvEnd
+mov r3 0
+store8 followPv r3
+label searchPvPush
+push16 r3 ; PV move (0 for none)
 ; Pruning, when not in check (r0=eval, r4=frame):
 load16 r4 fp
 mov r5 r4
@@ -186,6 +213,12 @@ jmp searchReturn
 ; R=2 plies shallower, 3 from depth 7), cut off. Not after another null move (the parent's stage is 3), nor
 ; with too little material.
 label searchNull
+mov r3 r4
+inc24 r3
+load16 r3 r3
+cmp r3 r3 r3
+skipeqz r3
+jmp searchGen ; not at a PV node (the null move's search would follow the PV)
 cmps r3 r2 2
 skipge r3
 jmp searchGen
@@ -278,6 +311,25 @@ mov r0 r1
 jmp searchReturn
 label searchGen
 load16 r4 fp
+; a PV node searches its PV move first, as a one move list (stage 4)
+mov r5 r4
+inc24 r5
+load16 r0 r5
+cmp r1 r0 r0
+skipneqz r1
+jmp searchGenCaps
+mov r5 r4
+inc16 r5
+mov r1 4
+store16 r5 r1 ; stage 4
+mov r5 r4
+inc12 r5
+store16 r5 r6 ; cursor
+push16 r0
+inc2 r5
+store16 r5 r6 ; end
+jmp searchNext
+label searchGenCaps
 mov r5 r4
 inc12 r5
 store16 r5 r6
@@ -310,6 +362,25 @@ load16 r1 r5
 load16 r0 r1
 inc2 r1
 store16 r5 r1
+; at a PV node, after the PV move: skip it, and the rest of the search isn't on the PV any more
+mov r5 r4
+inc24 r5
+load16 r1 r5 ; PV move
+cmp r2 r1 r1
+skipneqz r2
+jmp searchTakeNotPv
+mov r5 r4
+inc16 r5
+load16 r2 r5 ; stage
+cmp r2 r2 4
+skipneq r2
+jmp searchTakeNotPv
+mov r2 0
+store8 followPv r2
+cmp r2 r0 r1
+skipneq r2
+jmp searchNext ; searched already
+label searchTakeNotPv
 ; Delta pruning in qsearch: if even winning the victim (plus DeltaMargin) can't lift the eval to alpha, skip
 ; the move, and the rest too, as they come in MVV order (but not promotions, which gain more)
 mov r5 r4
@@ -553,6 +624,16 @@ load16 r4 fp
 mov r5 r4
 inc16 r5
 load16 r0 r5 ; stage
+; after the PV move (stage 4), the captures (over its space)
+cmp r1 r0 4
+skipeq r1
+jmp searchStageEndNotPv
+mov r0 0
+store16 r5 r0 ; stage 0
+mov r6 r4
+inc26 r6
+jmp searchGenCaps
+label searchStageEndNotPv
 cmp r1 r0 r0
 skipeqz r1
 jmp searchDone
@@ -602,7 +683,7 @@ load16 r0 r5
 mov r1 inCheck
 store8 r1 r0 ; (for castling)
 mov r6 r4
-inc24 r6
+inc26 r6
 mov r5 r4
 inc12 r5
 store16 r5 r6

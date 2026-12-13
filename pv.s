@@ -5,6 +5,7 @@
 ; child's row (pvUpdate). Plies from PvPlies on aren't tracked.
 
 const PvPlies 8
+ab followPv 1 ; the node being searched is on the previous iteration's PV (see search.s)
 ; (pvTable is in layout.s, after the board)
 db pvRowTable 0,16,30,42,52,60,66,70,72 ; byte offset of each row
 
