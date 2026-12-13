@@ -203,6 +203,9 @@ inc2 r1
 store16 r0 r1
 push16 r4
 call stateSave
+mov r0 hashOff
+mov r1 0
+store8 r0 r1
 mov r0 r4
 call makeMove
 push16 r0
@@ -913,6 +916,20 @@ inc2 r1
 store16 r5 r1
 push16 r0
 call stateSave
+; moves from qsearch nodes don't need the hash key kept up to date
+mov r5 r4
+inc16 r5
+load16 r1 r5 ; stage
+mov r2 2
+cmp r1 r1 r2
+mov r2 0
+skipneq r1
+mov r2 1
+mov r1 hashOff
+store8 r1 r2
+mov r0 r6
+dec12 r0
+load16 r0 r0 ; the move again
 call makeMove
 push16 r0
 call moverInCheckFast

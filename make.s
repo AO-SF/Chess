@@ -12,55 +12,42 @@
 ; is where black's go. Black's values are negated (white's point of view).
 
 ; pieceOn(r0=piece, r1=square pointer) - adds the piece's values on the square to scoreMg/scoreEg and toggles
-; it in the hash key: for a piece arriving on a square. Preserves r1-r4.
+; it in the hash key (unless hashOff): for a piece arriving on a square. Preserves r1-r4.
+; pieceOff(r0=piece, r1=square pointer) - the opposite: for a piece leaving a square. Preserves r1-r4.
+; (They share the code: r3 is 0 for on, 1 for off.)
 label pieceOn
-push16 r1
-push16 r2
-push16 r0
-call hashToggle
-pop16 r0
-call evalEntry
-load16 r1 r0 ; mg
-mov r2 scoreMg
-load16 r5 r2
-add r5 r5 r1
-store16 r2 r5
-inc2 r0
-load16 r1 r0 ; eg
-inc2 r2 ; scoreEg
-load16 r5 r2
-add r5 r5 r1
-store16 r2 r5
-pop16 r2
-pop16 r1
-ret
-
-; pieceOff(r0=piece, r1=square pointer) - the opposite of pieceOn: for a piece leaving a square. Preserves r1-r4.
+push16 r3
+mov r3 0
+jmp pieceOnOff
 label pieceOff
-push16 r1
+push16 r3
+mov r3 1
+label pieceOnOff
 push16 r2
-push16 r0
-call hashToggle
-pop16 r0
-call evalEntry
-load16 r1 r0 ; mg
-mov r2 scoreMg
-load16 r5 r2
-sub r5 r5 r1
-store16 r2 r5
-inc2 r0
-load16 r1 r0 ; eg
-inc2 r2 ; scoreEg
-load16 r5 r2
-sub r5 r5 r1
-store16 r2 r5
-pop16 r2
-pop16 r1
-ret
-
-; evalEntry(r0=piece, r1=square pointer) - returns r0=address of the piece's [mg][eg] entry in evalTable for
-; the square: evalTable+(type-1)*512+colour*32+sq*4. Clobbers r2 (and r5).
-label evalEntry
+; hash key ^= key(piece, square): an odd multiply and an xorshift of piece and square (distinct for each
+; pair), computed rather than read from a table
+mov r5 hashOff
+load8 r5 r5
+cmp r5 r5 r5
+skipeqz r5
+jmp pieceOnOffEval
+mov r5 15
+and r2 r0 r5
+mov r5 8
+shl r2 r2 r5
+add r2 r2 r1
+mov r5 40503
+mul r2 r2 r5
+mov r5 7
+shr r5 r2 r5
+xor r2 r2 r5
+mov r5 hashKey
+load16 r5 r5
+xor r2 r2 r5
+mov r5 hashKey
+store16 r5 r2
+label pieceOnOffEval
+; r0=address of the [mg][eg] entry in evalTable: evalTable+(type-1)*512+colour*32+sq*4
 mov r5 8
 and r2 r0 r5 ; colour*8
 mov r5 7
@@ -75,6 +62,42 @@ mov r5 evalTable
 add r0 r0 r5
 mov r5 1536 ; type 1 is at the start of the table (512), and the wrapped 0x400 (1024)
 sub r0 r0 r5
+; add (or subtract) the values
+cmp r5 r3 r3
+skipeqz r5
+jmp pieceOnOffSub
+load16 r2 r0 ; mg
+mov r5 scoreMg
+load16 r5 r5
+add r2 r2 r5
+mov r5 scoreMg
+store16 r5 r2
+inc2 r0
+load16 r2 r0 ; eg
+mov r5 scoreEg
+load16 r5 r5
+add r2 r2 r5
+mov r5 scoreEg
+store16 r5 r2
+pop16 r2
+pop16 r3
+ret
+label pieceOnOffSub
+load16 r2 r0 ; mg
+mov r5 scoreMg
+load16 r5 r5
+sub r2 r5 r2
+mov r5 scoreMg
+store16 r5 r2
+inc2 r0
+load16 r2 r0 ; eg
+mov r5 scoreEg
+load16 r5 r5
+sub r2 r5 r2
+mov r5 scoreEg
+store16 r5 r2
+pop16 r2
+pop16 r3
 ret
 
 ; phaseAdd(r0=piece) / phaseSub(r0=piece) - phase+=/-= the piece's phase weight. Only use r0 and r5.
@@ -103,28 +126,9 @@ mov r5 phase
 store8 r5 r0
 ret
 
-; hashToggle(r0=piece, r1=square pointer) - hashKey^=key(piece, square). The keys are computed (an odd multiply
-; and an xorshift of piece and square, so distinct for each pair) rather than read from a table, to keep
-; progmem reads down. Only uses r0 and r5.
 aw hashKey 1
+ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
-label hashToggle
-mov r5 15
-and r0 r0 r5
-mov r5 8
-shl r0 r0 r5
-add r0 r0 r1
-mov r5 40503
-mul r0 r0 r5
-mov r5 7
-shr r5 r0 r5
-xor r0 r0 r5
-mov r5 hashKey
-load16 r5 r5
-xor r0 r0 r5
-mov r5 hashKey
-store16 r5 r0
-ret
 
 ; castleRookSquares(r0=king's to pointer) - returns r0=rook from pointer, r1=rook to pointer
 label castleRookSquares

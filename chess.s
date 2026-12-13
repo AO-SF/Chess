@@ -153,6 +153,8 @@ syscall
 mov r0 echoOff
 mov r1 0
 store8 r0 r1
+mov r0 hashOff
+store8 r0 r1
 mov r0 readOffset
 store16 r0 r1
 inc2 r0
