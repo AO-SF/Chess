@@ -69,15 +69,20 @@ def side(white):
 	rel = (lambda r: r) if white else (lambda r: 7 - r)
 	ranks = range(1, 7)
 	w('; ---- %s ----' % ('white' if white else 'black'))
-	# F (files with pawns) in r2, pawn count in r1
-	w('mov r2 0')
-	w('mov r1 0')
-	for r in ranks:
-		w('mov r0 pm%d' % (own + r))
-		w('load8 r0 r0')
-		w('or r2 r2 r0')
-		pop('r0')
-		w('add r1 r1 r0')
+	# F (files with pawns) in r2, and the pawn count in r1 for doubled pawns (only if some term needs them)
+	needF = any(wt(n) != [0, 0] for n in ('doubled', 'isolated', 'kingopen', 'shield'))
+	needCount = wt('doubled') != [0, 0]
+	if needF:
+		w('mov r2 0')
+		if needCount:
+			w('mov r1 0')
+		for r in ranks:
+			w('mov r0 pm%d' % (own + r))
+			w('load8 r0 r0')
+			w('or r2 r2 r0')
+			if needCount:
+				pop('r0')
+				w('add r1 r1 r0')
 	# doubled = pawns - files
 	if wt('doubled') != [0, 0]:
 		w('mov r0 r2')
