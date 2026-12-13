@@ -125,6 +125,15 @@ def main():
 	cm[0x70] = 15 & ~8
 	cm[0x77] = 15 & ~4
 	out.append(emit_bytes('castleMaskTable', cm))
+	# pieceRankTable: 65 bytes indexed by board byte, for MVV-LVA capture ordering (key = 16*rank(victim) -
+	# rank(attacker)). An empty target (en passant or a promotion push) counts as a pawn.
+	pr = [0] * 65
+	for letter, t in TYPES.items():
+		rank = {'P': 1, 'N': 3, 'B': 3, 'R': 5, 'Q': 9, 'K': 10}[letter]
+		pr[0x20 | t] = rank
+		pr[0x18 | t] = rank
+	pr[64] = 1
+	out.append(emit_bytes('pieceRankTable', pr))
 	print('\n'.join(out))
 
 main()

@@ -32,11 +32,15 @@ jmp quit
 requireend lib/std/io/fput.s
 requireend lib/std/io/fputdec.s
 requireend lib/std/int32/int32fput.s
+requireend lib/std/int32/int32add.s
+requireend lib/std/int32/int32mul.s
+requireend lib/std/int32/int32div.s
 requireend lib/std/proc/exit.s
 
 requireend board.s
 requireend gen.s
 requireend perft.s
+requireend search.s
 requireend tables.s
 
 const BoardBase 33024 ; 0x8100
@@ -195,6 +199,13 @@ skipeqz r1
 jmp commandD
 pop16 r0
 push16 r0
+mov r1 cmdGo
+call matchWord
+cmp r1 r0 r0
+skipeqz r1
+jmp commandGo
+pop16 r0
+push16 r0
 mov r1 cmdQuit
 call matchWord
 cmp r1 r0 r0
@@ -228,6 +239,10 @@ jmp commandDone
 label commandIsReady
 mov r0 readyStr
 call puts0
+jmp commandDone
+
+label commandGo
+call goCommand
 jmp commandDone
 
 label commandD
