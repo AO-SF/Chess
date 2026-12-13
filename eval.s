@@ -10,45 +10,36 @@ load16 r0 scoreMg
 load16 r1 scoreEg
 sub r0 r0 r1 ; d=mg-eg
 load8 r2 phase
-cmp r5 r2 24
-skiple r5
+skiple r2 24
 mov r2 24
-cmps r5 r0 0
-skipge r5
+skipges r0 0
 jmp evaluateNegative
 mov r5 2730
-cmp r5 r0 r5
-skiple r5
+skiple r0 r5
 mov r0 2730
 mul r0 r0 r2
-mov r5 24
-div r0 r0 r5
+div r0 r0 24
 add r0 r1 r0
 jmp evaluateSide
 label evaluateNegative
 mov r5 0
 sub r0 r5 r0
 mov r5 2730
-cmp r5 r0 r5
-skiple r5
+skiple r0 r5
 mov r0 2730
 mul r0 r0 r2
-mov r5 24
-div r0 r0 r5
+div r0 r0 24
 sub r0 r1 r0
 label evaluateSide
 pop16 r2
 pop16 r1
 load8 r5 stm
-cmp r5 r5 r5
-skipeqz r5
+skipeq r5 0
 jmp evaluateBlack
-mov r5 EvalTempo
-add r0 r0 r5
+add r0 r0 EvalTempo
 ret
 label evaluateBlack
 mov r5 0
 sub r0 r5 r0
-mov r5 EvalTempo
-add r0 r0 r5
+add r0 r0 EvalTempo
 ret

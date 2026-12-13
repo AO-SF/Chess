@@ -8,8 +8,7 @@ aw killers 32 ; two killer moves (quiet moves that caused a beta cutoff) per ply
 ; pickBest(r0=cursor, r1=end) - swaps the best capture (MVV-LVA) in [cursor,end) to cursor
 label pickBest
 store16 pbEnd r1
-mov r5 pbCur
-store16 r5 r0
+store16 pbCur r0
 mov r2 r0
 mov r3 0
 label pickBestLoop
@@ -31,16 +30,14 @@ mov r5 pieceRankTable
 add r4 r4 r5
 load8 r4 r4
 sub r1 r1 r4
-cmp r5 r1 r3
-skipgt r5
+skipgt r1 r3
 jmp pickBestNext
 mov r3 r1
 mov r2 r0
 label pickBestNext
 inc2 r0
 load16 r5 pbEnd
-cmp r5 r0 r5
-skipge r5
+skipge r0 r5
 jmp pickBestLoop
 load16 r5 pbCur
 load16 r0 r5
@@ -53,11 +50,9 @@ ret
 ; in [cursor,end), to the front of them, the first killer first
 label killersFirst
 load8 r0 ply
-cmp r1 r0 KillerPlies
-skiplt r1
+skiplt r0 KillerPlies
 ret
-mov r1 2
-shl r0 r0 r1
+shl r0 r0 2
 mov r1 killers
 add r0 r0 r1
 push16 r0
@@ -73,20 +68,17 @@ load16 r3 r0
 ; killerToFront(r1=position, r3=move, r4=frame) - if the move is in [position,end), swaps it with the move at
 ; position, and returns r1=position+2; else returns r1=position
 label killerToFront
-cmp r0 r3 r3
-skipneqz r0
+skipneq r3 0
 ret ; no killer
 mov r2 r1
 mov r5 r4
 inc14 r5
 load16 r5 r5 ; end
 label killerToFrontLoop
-cmp r0 r2 r5
-skiplt r0
+skiplt r2 r5
 ret ; not found
 load16 r0 r2
-cmp r0 r0 r3
-skipneq r0
+skipneq r0 r3
 jmp killerToFrontFound
 inc2 r2
 jmp killerToFrontLoop

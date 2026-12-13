@@ -16,8 +16,7 @@ db boardStructStr ' struct ',0
 ; moveToStr(r0=move, r1=buf) - writes the move in UCI form (e.g. e2e4, e7e8q) and a terminator
 label moveToStr
 push16 r0
-mov r2 8
-shr r0 r0 r2
+shr r0 r0 8
 call moveToStrSq
 pop16 r0
 push16 r0
@@ -25,19 +24,16 @@ call moveToStrSq
 pop16 r0
 mov r2 2056 ; promotion?
 and r3 r0 r2
-cmp r3 r3 r2
-skipeq r3
+skipeq r3 r2
 jmp moveToStrEnd
 mov r2 34952
 and r0 r0 r2
 mov r3 'q'
 mov r2 2184
-cmp r2 r0 r2
-skipneq r2
+skipneq r0 r2
 mov r3 'r'
 mov r2 34824
-cmp r2 r0 r2
-skipneq r2
+skipneq r0 r2
 mov r3 'b'
 mov r2 34952
 cmp r2 r0 r2
@@ -52,15 +48,12 @@ ret
 ; moveToStrSq(r0=square in low byte (flags allowed), r1=buf) - writes e.g. "e2", returns r1 advanced
 label moveToStrSq
 and r2 r0 7
-mov r3 'a'
-add r2 r2 r3
+add r2 r2 'a'
 store8 r1 r2
 inc r1
 shr r2 r0 4
-mov r3 7
-and r2 r2 r3
-mov r3 '1'
-add r2 r2 r3
+and r2 r2 7
+add r2 r2 '1'
 store8 r1 r2
 inc r1
 ret
@@ -80,8 +73,7 @@ ret
 label moveFromStr
 push16 r0
 call strToSq
-mov r1 8
-shl r4 r0 r1
+shl r4 r0 8
 pop16 r0
 push16 r4
 inc2 r0
@@ -97,71 +89,56 @@ ret
 label moveFromStrSqOk
 mov r0 32768
 and r0 r4 r0
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp moveFromStrFail
 ; promotion letter -> flags
 inc2 r1
 load8 r1 r1
 mov r3 0
-cmp r2 r1 'q'
-skipneq r2
+skipneq r1 'q'
 mov r3 2056
-cmp r2 r1 'r'
-skipneq r2
+skipneq r1 'r'
 mov r3 2184
-cmp r2 r1 'b'
-skipneq r2
+skipneq r1 'b'
 mov r3 34824
-cmp r2 r1 'n'
-skipneq r2
+skipneq r1 'n'
 mov r3 34952
-mov r0 mfsTarget
-store16 r0 r4
+store16 mfsTarget r4
 mov r0 mfsPromo
 store16 r0 r3
 ; Generate every move (on the stack, above mfsBase) and look for one with the same from/to (ignoring the flag
 ; bits, which the string doesn't give) and, for a promotion, the same piece. The stack is put back after.
 call sideInCheck
-mov r1 inCheck
-store8 r1 r0
-mov r0 mfsBase
-store16 r0 r6
+store8 inCheck r0
+store16 mfsBase r6
 call genCaps
 call genQuiets
-mov r0 mfsBase
-load16 r1 r0
+load16 r1 mfsBase
 label moveFromStrScan
-cmp r2 r1 r6
-skiplt r2
+skiplt r1 r6
 jmp moveFromStrNotFound
 load16 r2 r1
 inc2 r1
 mov r5 30583 ; 0x7777
 and r3 r2 r5
 load16 r5 mfsTarget
-cmp r3 r3 r5
-skipeq r3
+skipeq r3 r5
 jmp moveFromStrScan
 mov r5 2056 ; promotion?
 and r3 r2 r5
-cmp r3 r3 r5
-skipeq r3
+skipeq r3 r5
 jmp moveFromStrFound
 mov r5 34952
 and r3 r2 r5
 load16 r5 mfsPromo
-cmp r3 r3 r5
-skipeq r3
+skipeq r3 r5
 jmp moveFromStrScan
 label moveFromStrFound
 mov r0 r2
-mov r5 mfsBase
-load16 r6 r5
+load16 r6 mfsBase
 ret
 label moveFromStrNotFound
-mov r5 mfsBase
-load16 r6 r5
+load16 r6 mfsBase
 mov r0 0
 ret
 
@@ -176,20 +153,15 @@ ret
 ; strToSq(r0=str) - returns r0=0x88 square for e.g. "e2", or with bit 7 set if invalid
 label strToSq
 load8 r1 r0
-mov r2 'a'
-sub r1 r1 r2
-cmp r2 r1 8
-skiplt r2
+sub r1 r1 'a'
+skiplt r1 8
 jmp strToSqBad
 inc r0
 load8 r2 r0
-mov r3 '1'
-sub r2 r2 r3
-cmp r3 r2 8
-skiplt r3
+sub r2 r2 '1'
+skiplt r2 8
 jmp strToSqBad
-mov r3 4
-shl r2 r2 r3
+shl r2 r2 4
 or r0 r1 r2
 ret
 label strToSqBad
@@ -199,8 +171,7 @@ ret
 ; boardPrint() - prints the board and state (debugging)
 label boardPrint
 mov r4 BoardBase
-mov r0 112
-add r4 r4 r0 ; a8
+add r4 r4 112 ; a8
 label boardPrintLoop
 load8 r0 r4
 mov r1 '.'
@@ -208,8 +179,7 @@ skip6 r0
 jmp boardPrintPiece
 jmp boardPrintChar
 label boardPrintPiece
-mov r1 15
-and r0 r0 r1
+and r0 r0 15
 mov r1 pieceChars
 add r0 r0 r1
 load8 r1 r0
@@ -227,11 +197,9 @@ push16 r4
 mov r0 '\n'
 call putc0
 pop16 r4
-mov r0 24
-sub r4 r4 r0
+sub r4 r4 24
 mov r0 BoardBase
-cmp r0 r4 r0
-skiplt r0
+skiplt r4 r0
 jmp boardPrintLoop
 mov r0 boardStmStr
 call puts0

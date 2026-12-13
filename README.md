@@ -11,11 +11,20 @@ using the assembler and library of an ArduinoOS checkout (`AOS`, default `/home/
 after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this script and installs them as
 `/usr/games/chess` and `/usr/games/chessbench`.
 
-`gen.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/gentables.py` or
-`tools/genbench.py` and rerun them through the peephole optimiser (`python3 tools/gengen.py | python3
-tools/peephole.py - > gen.s`, the same for `genstruct.py > struct.s`; `python3 tools/gentables.py > tables.s`).
-`tools/peephole.py` turns a `mov` into a scratch register plus an ALU op, load or store into one ALU immediate
-or absolute load/store instruction, so the engine needs ArduinoOS c1ae016 or later (assembler and kernel). The evaluation's values come from
+`gen.s`, `struct.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/genstruct.py`,
+`tools/gentables.py` or `tools/genbench.py`, rerun them (`python3 tools/gengen.py | python3 tools/peephole.py - >
+gen.s`, the same for `genstruct.py > struct.s`; `python3 tools/gentables.py > tables.s`), then run
+`python3 tools/liveopt.py`, which rewrites all of the engine's files in place (it is idempotent, so also run it
+after editing any file by hand).
+
+- `tools/peephole.py` turns a `mov` into a scratch register plus an ALU op, load or store into one ALU immediate
+  or absolute load/store instruction, when the register is r5 or the destination.
+- `tools/liveopt.py` does the same for any register whose value isn't needed afterwards, and turns `cmp`/`cmps`
+  plus a skip into one compare-and-skip instruction (`skiplt r1 r2`, `skipeq r0 0`). It decides with a register
+  liveness analysis over the whole engine (through jumps, skips, calls and returns), and assembles the result to
+  undo any skip the assembler rejects (one covering more than one machine instruction).
+
+So the engine needs ArduinoOS e7bcf34 or later (assembler and kernel). The evaluation's values come from
 `tools/evalweights.json` (see "Evaluation" below).
 
 build.sh also checks that the board landed at 0x8100: if a variable is added or removed, it says how much to

@@ -10,28 +10,23 @@ pop16 r0
 ; start of the next rank down, letters are looked up in pieceChars (whose index is the piece's type and
 ; colour bits) and stored with the colour bit (white 32 / black 16) added.
 mov r1 BoardBase
-mov r2 112
-add r1 r1 r2 ; a8
+add r1 r1 112 ; a8
 label fenParseBoardLoop
 load8 r2 r0
 inc r0
 mov r3 ' '
-cmp r3 r2 r3
-skipgt r3
+skipgt r2 r3
 jmp fenParseBoardDone ; space or end
-cmp r3 r2 '/'
-skipeq r3
+skipeq r2 '/'
 jmp fenParseNotSlash
 mov r3 65520 ; 0xFFF0: back to the a file...
 and r1 r1 r3
 dec16 r1 ; ...of the rank below
 jmp fenParseBoardLoop
 label fenParseNotSlash
-cmp r3 r2 '9'
-skiplt r3
+skiplt r2 '9'
 jmp fenParsePiece
-mov r3 '0'
-sub r2 r2 r3
+sub r2 r2 '0'
 add r1 r1 r2
 jmp fenParseBoardLoop
 label fenParsePiece
@@ -65,13 +60,10 @@ call skipSpaces
 ; side to move
 load8 r2 r0
 mov r1 0
-cmp r3 r2 'b'
-skipneq r3
+skipneq r2 'b'
 mov r1 1
-mov r3 stm
-store8 r3 r1
-cmp r3 r2 r2
-skipeqz r3
+store8 stm r1
+skipeq r2 0
 inc r0
 call skipSpaces
 ; castling: KQkq set bits 1/2/4/8, '-' (or anything else) sets nothing
@@ -79,47 +71,37 @@ mov r1 0
 label fenParseCastleLoop
 load8 r2 r0
 mov r3 ' '
-cmp r3 r2 r3
-skipgt r3
+skipgt r2 r3
 jmp fenParseCastleDone
 inc r0
-cmp r3 r2 'K'
-skipneq r3
+skipneq r2 'K'
 inc1 r1
-cmp r3 r2 'Q'
-skipneq r3
+skipneq r2 'Q'
 inc2 r1
-cmp r3 r2 'k'
-skipneq r3
+skipneq r2 'k'
 inc4 r1
-cmp r3 r2 'q'
-skipneq r3
+skipneq r2 'q'
 inc8 r1
 jmp fenParseCastleLoop
 label fenParseCastleDone
-mov r3 castle
-store8 r3 r1
+store8 castle r1
 call skipSpaces
 ; en passant square, e.g. e3 (stored as a pointer), or '-' (0)
 mov r1 0
 load8 r2 r0
-cmp r3 r2 'a'
-skipge r3
+skipge r2 'a'
 jmp fenParseEpDone
-mov r3 'a'
-sub r2 r2 r3
+sub r2 r2 'a'
 inc r0
 load8 r3 r0
-mov r4 '1'
-sub r3 r3 r4
+sub r3 r3 '1'
 mov r4 4
 shl r3 r3 r4
 or r2 r2 r3
 mov r1 BoardBase
 or r1 r1 r2
 label fenParseEpDone
-mov r3 epSq
-store16 r3 r1
+store16 epSq r1
 ; skip the rest of this word and up to two numbers (half move clock and move number)
 label fenParseSkipEp
 load8 r2 r0
@@ -142,8 +124,7 @@ ret
 ; fenSkipNumber(r0=str) - returns r0 past any digits
 label fenSkipNumber
 load8 r1 r0
-mov r2 '0'
-sub r1 r1 r2
+sub r1 r1 '0'
 cmp r2 r1 10
 skiplt r2
 ret

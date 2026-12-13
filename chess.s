@@ -145,8 +145,7 @@ label start
 ; Check the RAM layout
 mov r0 board
 mov r1 BoardBase
-cmp r0 r0 r1
-skipneq r0
+skipneq r0 r1
 jmp startLayoutOk
 mov r0 badLayoutStr
 call puts0
@@ -164,8 +163,7 @@ syscall
 mov r0 echoOff
 mov r1 0
 store8 r0 r1
-mov r0 hashOff
-store8 r0 r1
+store8 hashOff r1
 mov r0 readOffset
 store16 r0 r1
 inc2 r0
@@ -191,8 +189,7 @@ mov r6 lineBuf
 mov r0 LineBufSize
 add r6 r6 r0
 call readLine
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp quit ; end of input
 mov r0 lineBuf
 call skipSpaces
@@ -290,8 +287,7 @@ label commandPosition
 push16 r0
 mov r1 wordStartpos
 call matchWord
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp commandPositionFen
 dec2 r6 ; drop saved pointer
 push16 r0
@@ -335,8 +331,7 @@ inc4 r0
 label commandPositionSkipWord ; skip the rest of the move (a promotion letter)
 load8 r1 r0
 mov r2 ' '
-cmp r2 r1 r2
-skipgt r2
+skipgt r1 r2
 jmp commandPositionMoveLoop
 inc r0
 jmp commandPositionSkipWord
@@ -352,8 +347,7 @@ jmp commandLoop
 ; quit (also the end of input and ctrl+c): restore the echo if we turned it off
 label quit
 load8 r0 echoOff
-cmp r0 r0 r0
-skipneqz r0
+skipneq r0 0
 jmp quitExit
 mov r0 1
 call setEcho
@@ -378,8 +372,7 @@ inc2 r0
 load16 r1 r0
 inc r1
 store16 r0 r1
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 ret
 dec2 r0
 load16 r1 r0

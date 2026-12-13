@@ -48,19 +48,15 @@ push16 r0
 call evaluate
 mov r2 r0
 pop16 r0
-cmps r3 r2 r1
-skiplt r3
+skiplts r2 r1
 jmp qsearchStandPat ; eval>=beta
-cmps r3 r2 r0
-skiple r3
+skiples r2 r0
 mov r0 r2 ; alpha=max(alpha, eval)
 load8 r5 ply
-cmp r3 r5 MaxPly
-skiplt r3
+skiplt r5 MaxPly
 jmp qsearchStandPat
 load16 r3 ramLimit
-cmp r3 r6 r3
-skiplt r3
+skiplt r6 r3
 jmp qsearchStandPat ; out of RAM
 ; frame (legal starts at 1 so that no captures returns the stand pat score rather than a mate/stalemate)
 mov r5 fp
@@ -161,19 +157,16 @@ call evaluate
 push16 r0 ; eval
 ; on the previous iteration's PV: this node's move from it (0 when the line ends, which ends following it)
 load8 r3 followPv
-cmp r5 r3 r3
-skipneqz r5
+skipneq r3 0
 jmp searchPvPush ; (r3=0)
 load8 r3 ply
-cmp r5 r3 PvPlies
-skiplt r5
+skiplt r3 PvPlies
 jmp searchPvEnd
 shl r3 r3 1
 mov r5 pvTable
 add r3 r3 r5
 load16 r3 r3 ; pvTable row 0, entry ply
-cmp r5 r3 r3
-skipeqz r5
+skipeq r3 0
 jmp searchPvPush
 label searchPvEnd
 mov r3 0
@@ -185,27 +178,23 @@ load16 r4 fp
 mov r5 r4
 inc18 r5
 load16 r1 r5 ; in check
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 jmp searchGen
 mov r5 r4
 inc4 r5
 load16 r1 r5 ; beta
 mov r3 MateNear
-cmps r3 r1 r3
-skiplt r3
+skiplts r1 r3
 jmp searchGen ; no pruning near mate scores
 inc2 r5
 load16 r2 r5 ; depth
 ; reverse futility (static null move): at depth 1-3, if eval-RfpMargin*depth>=beta, assume a cutoff
-cmps r3 r2 3
-skiple r3
+skiples r2 3
 jmp searchNull
 mov r3 RfpMargin
 mul r3 r3 r2
 sub r3 r0 r3
-cmps r5 r3 r1
-skipge r5
+skipges r3 r1
 jmp searchNull
 mov r0 r3
 jmp searchReturn
@@ -216,29 +205,23 @@ label searchNull
 mov r3 r4
 inc24 r3
 load16 r3 r3
-cmp r3 r3 r3
-skipeqz r3
+skipeq r3 0
 jmp searchGen ; not at a PV node (the null move's search would follow the PV)
-cmps r3 r2 2
-skipge r3
+skipges r2 2
 jmp searchGen
-cmps r3 r0 r1
-skipge r3
+skipges r0 r1
 jmp searchGen
 load8 r3 phase
 mov r5 NullMinPhase
-cmp r3 r3 r5
-skipge r3
+skipge r3 r5
 jmp searchGen
 load16 r3 r4 ; parent's frame
-cmp r5 r3 r3
-skipneqz r5
+skipneq r3 0
 jmp searchNullOk ; (the root has no frame)
 inc16 r3
 load16 r3 r3
 mov r5 3
-cmp r3 r3 r5
-skipneq r3
+skipneq r3 r5
 jmp searchGen
 label searchNullOk
 mov r5 r4
@@ -273,8 +256,7 @@ sub r0 r0 r1 ; -beta
 mov r1 r0
 inc r1
 dec3 r2
-cmps r3 r2 4
-skiplt r3 ; R=3 when depth-3>=4
+skiplts r2 4 ; R=3 when depth-3>=4
 dec r2
 call search
 mov r3 0
@@ -294,19 +276,16 @@ inc16 r5
 mov r0 0
 store16 r5 r0 ; stage 0 again
 load8 r0 stopFlag
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp searchReturnZero
 mov r5 r4
 inc4 r5
 load16 r1 r5 ; beta
-cmps r0 r3 r1
-skipge r0
+skipges r3 r1
 jmp searchGen
 mov r0 r3 ; fail high (don't return an unproven mate score)
 mov r5 MateNear
-cmps r5 r0 r5
-skiplt r5
+skiplts r0 r5
 mov r0 r1
 jmp searchReturn
 label searchGen
@@ -315,8 +294,7 @@ load16 r4 fp
 mov r5 r4
 inc24 r5
 load16 r0 r5
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp searchGenCaps
 mov r5 r4
 inc16 r5
@@ -346,13 +324,11 @@ inc12 r5
 load16 r0 r5 ; cursor
 inc2 r5
 load16 r1 r5 ; end
-cmp r2 r0 r1
-skiplt r2
+skiplt r0 r1
 jmp searchStageEnd
 inc2 r5
 load16 r2 r5 ; stage
-cmp r3 r2 1
-skipeq r3
+skipeq r2 1
 call pickBest
 label searchTake
 load16 r4 fp
@@ -366,19 +342,16 @@ store16 r5 r1
 mov r5 r4
 inc24 r5
 load16 r1 r5 ; PV move
-cmp r2 r1 r1
-skipneqz r2
+skipneq r1 0
 jmp searchTakeNotPv
 mov r5 r4
 inc16 r5
 load16 r2 r5 ; stage
-cmp r2 r2 4
-skipneq r2
+skipneq r2 4
 jmp searchTakeNotPv
 mov r2 0
 store8 followPv r2
-cmp r2 r0 r1
-skipneq r2
+skipneq r0 r1
 jmp searchNext ; searched already
 label searchTakeNotPv
 ; Delta pruning in qsearch: if even winning the victim (plus DeltaMargin) can't lift the eval to alpha, skip
@@ -387,14 +360,12 @@ mov r5 r4
 inc16 r5
 load16 r2 r5 ; stage
 mov r3 2
-cmp r2 r2 r3
-skipeq r2
+skipeq r2 r3
 jmp searchTakeMove
 mov r2 FlagPromo
 and r2 r0 r2
 mov r3 FlagPromo
-cmp r2 r2 r3
-skipneq r2
+skipneq r2 r3
 jmp searchTakeMove
 and r2 r0 119
 mov r3 BoardBase
@@ -403,10 +374,8 @@ load8 r2 r2 ; victim (Empty for en passant: counts as a pawn)
 mov r3 pieceRankTable
 add r2 r2 r3
 load8 r2 r2
-mov r3 DeltaPerRank
-mul r2 r2 r3
-mov r3 DeltaMargin
-add r2 r2 r3
+mul r2 r2 DeltaPerRank
+add r2 r2 DeltaMargin
 mov r5 r4
 inc22 r5
 load16 r3 r5 ; eval
@@ -414,8 +383,7 @@ add r2 r2 r3
 mov r5 r4
 inc2 r5
 load16 r3 r5 ; alpha
-cmps r3 r2 r3
-skipgt r3
+skipgts r2 r3
 jmp searchStageEnd ; eval+victim+margin<=alpha
 label searchTakeMove
 push16 r0
@@ -424,21 +392,18 @@ call stateSave
 mov r5 r4
 inc16 r5
 load16 r1 r5 ; stage
-mov r2 2
-cmp r1 r1 r2
+cmp r1 r1 2
 mov r2 0
 skipneq r1
 mov r2 1
-mov r1 hashOff
-store8 r1 r2
+store8 hashOff r2
 mov r0 r6
 dec16 r0
 load16 r0 r0 ; the move again
 call makeMove
 push16 r0
 call moverInCheckFast
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp searchIllegal
 load16 r4 fp
 mov r5 r4
@@ -454,26 +419,21 @@ mov r3 0
 mov r5 r4
 inc16 r5
 load16 r1 r5 ; stage
-cmp r2 r1 1
-skipeq r2
+skipeq r1 1
 jmp searchNoReduce
 inc2 r5
 load16 r1 r5 ; in check
-cmp r2 r1 r1
-skipeqz r2
+skipeq r1 0
 jmp searchNoReduce
 mov r5 r4
 inc6 r5
 load16 r1 r5 ; depth
-cmps r2 r1 3
-skipge r2
+skipges r1 3
 jmp searchNoReduce
-cmp r2 r0 4; legal
-skipge r2
+skipge r0 4 ; legal
 jmp searchNoReduce
 mov r3 1
-cmp r2 r0 10
-skiplt r2
+skiplt r0 10
 mov r3 2
 label searchNoReduce
 push16 r3 ; R
@@ -487,8 +447,7 @@ load16 r2 r5 ; depth
 dec r2
 sub r2 r2 r3
 call searchIsPvsMove
-cmp r3 r3 r3
-skipeqz r3
+skipeq r3 0
 jmp searchWindowFull
 mov r0 r1
 inc r0 ; null window: beta=alpha+1
@@ -502,24 +461,20 @@ load16 r4 fp
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
-cmps r2 r0 r1
-skipgt r2
+skipgts r0 r1
 jmp searchChildDone ; score<=alpha
 mov r5 r6
 dec2 r5
 load16 r3 r5 ; R
-cmp r2 r3 r3
-skipeqz r2
+skipeq r3 0
 jmp searchResearch
 call searchIsPvsMove
-cmp r3 r3 r3
-skipeqz r3
+skipeq r3 0
 jmp searchChildDone ; it was a full window
 mov r5 r4
 inc4 r5
 load16 r1 r5 ; beta
-cmps r2 r0 r1
-skiplt r2
+skiplts r0 r1
 jmp searchChildDone ; fails high anyway
 label searchResearch
 mov r5 r4
@@ -550,27 +505,23 @@ dec2 r6 ; undo
 call stateRestore
 dec2 r6 ; move
 load8 r5 stopFlag
-cmp r5 r5 r5
-skipeqz r5
+skipeq r5 0
 jmp searchReturnZero
 load16 r4 fp
 mov r5 r4
 inc8 r5
 load16 r0 r5 ; best
-cmps r0 r3 r0
-skipgt r0
+skipgts r3 r0
 jmp searchNext
 store16 r5 r3
 mov r5 r4
 inc4 r5
 load16 r0 r5 ; beta
-cmps r0 r3 r0
-skiplt r0
+skiplts r3 r0
 jmp searchCutoff
 dec2 r5
 load16 r0 r5 ; alpha
-cmps r0 r3 r0
-skipgt r0
+skipgts r3 r0
 jmp searchNext
 store16 r5 r3
 load16 r0 r6 ; the move (just popped)
@@ -582,15 +533,12 @@ mov r5 r4
 inc16 r5
 load16 r0 r5 ; stage
 mov r1 1
-cmp r0 r0 r1
-skipeq r0
+skipeq r0 r1
 jmp searchCutoffDone
 load8 r0 ply
-cmp r1 r0 KillerPlies
-skiplt r1
+skiplt r0 KillerPlies
 jmp searchCutoffDone
-mov r1 2
-shl r0 r0 r1
+shl r0 r0 2
 mov r1 killers
 add r0 r0 r1 ; &killers[ply][0]
 mov r1 r4
@@ -599,8 +547,7 @@ load16 r1 r1
 dec2 r1
 load16 r1 r1 ; the move (just before the cursor)
 load16 r2 r0
-cmp r5 r1 r2
-skipneq r5
+skipneq r1 r2
 jmp searchCutoffDone ; already the first
 store16 r0 r1
 inc2 r0
@@ -625,8 +572,7 @@ mov r5 r4
 inc16 r5
 load16 r0 r5 ; stage
 ; after the PV move (stage 4), the captures (over its space)
-cmp r1 r0 4
-skipeq r1
+skipeq r0 4
 jmp searchStageEndNotPv
 mov r0 0
 store16 r5 r0 ; stage 0
@@ -634,39 +580,33 @@ mov r6 r4
 inc26 r6
 jmp searchGenCaps
 label searchStageEndNotPv
-cmp r1 r0 r0
-skipeqz r1
+skipeq r0 0
 jmp searchDone
 ; Futility pruning: at depth 1, not in check, if eval+FutilityMargin<=alpha no quiet move is likely to
 ; reach alpha, so skip them. The result is then at most max(best, eval+margin), an upper bound (and with no
 ; legal captures it's not mate or stalemate: we haven't looked).
 inc2 r5
 load16 r0 r5 ; in check
-cmp r1 r0 r0
-skipeqz r1
+skipeq r0 0
 jmp searchQuiets
 mov r5 r4
 inc6 r5
 load16 r0 r5 ; depth
-cmp r1 r0 1
-skipeq r1
+skipeq r0 1
 jmp searchQuiets
 mov r5 r4
 inc22 r5
 load16 r0 r5 ; eval
-mov r1 FutilityMargin
-add r0 r0 r1
+add r0 r0 FutilityMargin
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
-cmps r1 r0 r1
-skiple r1
+skiples r0 r1
 jmp searchQuiets
 mov r5 r4
 inc8 r5
 load16 r1 r5 ; best
-cmps r2 r0 r1
-skiple r2
+skiples r0 r1
 store16 r5 r0
 inc2 r5
 mov r0 1
@@ -680,8 +620,7 @@ mov r0 1
 store16 r5 r0 ; stage 1
 inc2 r5
 load16 r0 r5
-mov r1 inCheck
-store8 r1 r0 ; (for castling)
+store8 inCheck r0 ; (for castling)
 mov r6 r4
 inc26 r6
 mov r5 r4
@@ -700,13 +639,11 @@ load16 r4 fp
 mov r5 r4
 inc10 r5
 load16 r0 r5 ; legal
-cmp r1 r0 r0
-skipeqz r1
+skipeq r0 0
 jmp searchReturnBest
 inc8 r5
 load16 r0 r5 ; in check
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp searchReturnZero ; stalemate
 load8 r0 ply
 mov r1 NegMate
@@ -733,15 +670,13 @@ ret
 ; hash key).
 label searchLeaf
 load16 r4 fp
-cmp r5 r4 r4
-skipneqz r5
+skipneq r4 0
 jmp searchLeafRep ; a root move (the root has no frame)
 mov r5 r4
 inc16 r5
 load16 r5 r5
 mov r3 1
-cmp r5 r5 r3
-skipeq r5
+skipeq r5 r3
 jmp qsearch ; the parent's stage isn't quiet moves
 label searchLeafRep
 push16 r0
@@ -780,15 +715,13 @@ mov r5 r4
 inc16 r5
 load16 r3 r5 ; stage
 mov r5 2
-cmp r3 r3 r5
-skipneq r3
+skipneq r3 r5
 jmp searchIsPvsMoveNo
 mov r5 r4
 inc10 r5
 load16 r3 r5 ; legal
 mov r5 1
-cmp r3 r3 r5
-skipgt r3
+skipgt r3 r5
 jmp searchIsPvsMoveNo
 mov r3 0
 ret
@@ -801,11 +734,9 @@ ret
 ; which qsearch frames set as they don't know), and from a square not on a line with the king.
 label moverInCheckFast
 load8 r0 mkPiece
-mov r1 7
-and r0 r0 r1
+and r0 r0 7
 mov r1 6
-cmp r0 r0 r1
-skipneq r0
+skipneq r0 r1
 jmp moverInCheck ; king move
 load16 r0 mkMove
 skip3 r0
@@ -815,28 +746,22 @@ label moverInCheckFastNotSpecial
 load16 r1 fp
 inc18 r1
 load16 r1 r1
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 jmp moverInCheck ; we were in check
 ; the mover's king square (stm has flipped: the mover is the other side)
 load8 r1 stm
 mov r2 bList
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 mov r2 wList
 load8 r2 r2 ; king square (index 0)
-mov r1 8
-shr r0 r0 r1
-mov r1 119
-and r0 r0 r1 ; from
+shr r0 r0 8
+and r0 r0 119 ; from
 sub r0 r0 r2
 mov r1 alignTable
 add r0 r0 r1
-mov r1 119
-add r0 r0 r1
+add r0 r0 119
 load8 r0 r0
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp moverInCheck ; on a line with the king
 mov r0 0
 ret
@@ -848,16 +773,14 @@ push16 r1
 ; stack high water mark (RAM use)
 mov r0 ramMax
 load16 r1 r0
-cmp r1 r6 r1
-skiple r1
+skiple r6 r1
 store16 r0 r6
 call nodesInc
 mov r0 tickCount
 load8 r1 r0
 dec r1
 store8 r0 r1
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 jmp nodeTickDone
 mov r1 TickInterval
 store8 r0 r1
@@ -867,8 +790,7 @@ load16 r1 r0
 inc2 r0
 load16 r0 r0
 or r0 r0 r1
-cmp r0 r0 r0
-skipneqz r0
+skipneq r0 0
 jmp nodeTickTime ; no limit
 push16 r2
 load16 r0 nodes
@@ -893,10 +815,8 @@ mov r1 1
 store8 r0 r1
 jmp nodeTickDone
 label nodeTickTime
-mov r0 timeLimit
-load16 r1 r0
-cmp r0 r1 r1
-skipneqz r0
+load16 r1 timeLimit
+skipneq r1 0
 jmp nodeTickDone
 push16 r2
 mov r0 SyscallIdTimeMonotonic16ms
@@ -904,8 +824,7 @@ syscall
 load16 r2 searchStart
 sub r0 r0 r2
 pop16 r2
-cmp r0 r0 r1
-skipge r0
+skipge r0 r1
 jmp nodeTickDone
 mov r0 stopFlag
 mov r1 1

@@ -27,12 +27,9 @@ mov r2 goTime
 store16 r2 r1
 inc2 r2
 store16 r2 r1
-mov r2 goInc
-store16 r2 r1
-mov r2 goMovesToGo
-store16 r2 r1
-mov r2 goMoveTime
-store16 r2 r1
+store16 goInc r1
+store16 goMovesToGo r1
+store16 goMoveTime r1
 mov r2 nodeLimit
 store16 r2 r1
 inc2 r2
@@ -40,8 +37,7 @@ store16 r2 r1
 label goParseLoop
 call skipSpaces
 load8 r1 r0
-cmp r1 r1 r1
-skipneqz r1
+skipneq r1 0
 jmp goParseDone
 push16 r0
 mov r1 goWordDepth
@@ -72,8 +68,7 @@ pop16 r0
 push16 r0
 mov r1 goWordNodes
 call matchWord
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp goParseNotNodes
 dec2 r6
 call goNumber
@@ -176,8 +171,7 @@ jmp goParseLoop
 ; goIsOurs(r2=colour) - returns r1=1 if colour is the side to move (preserves r0)
 label goIsOurs
 load8 r1 stm
-cmp r1 r1 r2
-skipeq r1
+skipeq r1 r2
 jmp goIsOursNo
 mov r1 1
 ret
@@ -197,10 +191,8 @@ store16 r0 r1
 pop16 r0
 label goNumberLoop
 load8 r1 r0
-mov r2 '0'
-sub r1 r1 r2
-cmp r2 r1 10
-skiplt r2
+sub r1 r1 '0'
+skiplt r1 10
 jmp goNumberEnd
 inc r0
 push16 r0
@@ -216,8 +208,7 @@ jmp goNumberLoop
 label goNumberEnd
 mov r2 goNum
 load16 r1 r2
-cmp r1 r1 r1
-skipneqz r1
+skipneq r1 0
 jmp goNumberSmall
 mov r1 65535
 ret
@@ -229,8 +220,7 @@ ret
 label goParseDone
 ; time limit
 load16 r0 goMoveTime
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp goNoMoveTime
 mov r1 timeLimit
 store16 r1 r0
@@ -241,8 +231,7 @@ load16 r1 r0
 inc2 r0
 load16 r2 r0
 or r1 r1 r2
-cmp r1 r1 r1
-skipneqz r1
+skipneq r1 0
 jmp goNoClock
 ; budget=time/movestogo (default 25)+inc*3/4, at most half the time left and 60 s
 load16 r0 goTime
@@ -250,12 +239,10 @@ push16 r0 ; time is over 65.5 s if non-zero
 mov r0 goTime
 inc2 r0
 load16 r0 r0
-mov r1 1
-shr r0 r0 r1
+shr r0 r0 1
 push16 r0 ; half the low word
 load16 r1 goMovesToGo
-cmp r2 r1 r1
-skipneqz r2
+skipneq r1 0
 mov r1 25
 mov r0 goTime
 call int32div16
@@ -263,31 +250,26 @@ mov r0 goTime
 load16 r1 r0
 inc2 r0
 load16 r0 r0
-cmp r1 r1 r1
-skipeqz r1
+skipeq r1 0
 mov r0 65535
 load16 r1 goInc
 shr r2 r1 2
 sub r1 r1 r2
 add r0 r0 r1
-cmp r2 r0 r1
-skipge r2
+skipge r0 r1
 mov r0 65535 ; overflowed
 pop16 r1 ; half
 pop16 r2 ; high word
-cmp r2 r2 r2
-skipeqz r2
+skipeq r2 0
 jmp goBudgetCapped
-cmp r2 r0 r1
-skiple r2
+skiple r0 r1
 mov r0 r1
 label goBudgetCapped
 mov r1 60000
 cmp r2 r0 r1
 skiple r2
 mov r0 r1
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 mov r0 1
 mov r1 timeLimit
 store16 r1 r0

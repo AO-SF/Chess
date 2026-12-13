@@ -142,8 +142,7 @@ label genCapsWLeap16
 jmp genCapsWLoop
 label genCapsWPawn
 mov r3 33120
-cmp r3 r2 r3
-skiplt r3
+skiplt r2 r3
 jmp genCapsWPromo
 mov r0 r2
 inc15 r0
@@ -369,14 +368,12 @@ mov r2 36
 mov r1 r0
 dec15 r1
 load8 r3 r1
-cmp r3 r3 r2
-skipeq r3
+skipeq r3 r2
 jmp genCapsWEp29
 shl r3 r1 8
 and r5 r0 255
 or r3 r3 r5
-mov r5 136
-or r3 r3 r5
+or r3 r3 136
 push16 r3
 label genCapsWEp29
 dec2 r1
@@ -387,8 +384,7 @@ jmp genCapsWEp30
 shl r3 r1 8
 and r5 r0 255
 or r3 r3 r5
-mov r5 136
-or r3 r3 r5
+or r3 r3 136
 push16 r3
 label genCapsWEp30
 label genCapsWDone
@@ -556,8 +552,7 @@ load8 r3 r0
 skip6 r3
 jmp genQuietsWLoop
 xor r3 r0 r1
-mov r5 8
-or r3 r3 r5
+or r3 r3 8
 push16 r3
 jmp genQuietsWLoop
 label genQuietsWSlider
@@ -697,8 +692,7 @@ label genQuietsWRay54End
 jmp genQuietsWLoop
 label genQuietsWEnd
 load8 r0 inCheck
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsWDone
 load8 r4 castle
 skip0 r4
@@ -715,8 +709,7 @@ push16 r4
 mov r0 33029
 call attackedByB
 pop16 r4
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsWCastleQ
 mov r3 33806
 push16 r3
@@ -737,8 +730,7 @@ skip6 r3
 jmp genQuietsWDone
 mov r0 33027
 call attackedByB
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsWDone
 mov r3 33802
 push16 r3
@@ -1132,8 +1124,7 @@ label genCapsBLeap78
 jmp genCapsBLoop
 label genCapsBPawn
 mov r3 33056
-cmp r3 r2 r3
-skipge r3
+skipge r2 r3
 jmp genCapsBPromo
 mov r0 r2
 dec17 r0
@@ -1359,14 +1350,12 @@ mov r2 28
 mov r1 r0
 inc17 r1
 load8 r3 r1
-cmp r3 r3 r2
-skipeq r3
+skipeq r3 r2
 jmp genCapsBEp91
 shl r3 r1 8
 and r5 r0 255
 or r3 r3 r5
-mov r5 136
-or r3 r3 r5
+or r3 r3 136
 push16 r3
 label genCapsBEp91
 dec2 r1
@@ -1377,8 +1366,7 @@ jmp genCapsBEp92
 shl r3 r1 8
 and r5 r0 255
 or r3 r3 r5
-mov r5 136
-or r3 r3 r5
+or r3 r3 136
 push16 r3
 label genCapsBEp92
 label genCapsBDone
@@ -1546,8 +1534,7 @@ load8 r3 r0
 skip6 r3
 jmp genQuietsBLoop
 xor r3 r0 r1
-mov r5 8
-or r3 r3 r5
+or r3 r3 8
 push16 r3
 jmp genQuietsBLoop
 label genQuietsBSlider
@@ -1687,8 +1674,7 @@ label genQuietsBRay116End
 jmp genQuietsBLoop
 label genQuietsBEnd
 load8 r0 inCheck
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsBDone
 load8 r4 castle
 skip2 r4
@@ -1705,8 +1691,7 @@ push16 r4
 mov r0 33141
 call attackedByW
 pop16 r4
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsBCastleQ
 mov r3 62590
 push16 r3
@@ -1727,8 +1712,7 @@ skip6 r3
 jmp genQuietsBDone
 mov r0 33139
 call attackedByW
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp genQuietsBDone
 mov r3 62586
 push16 r3

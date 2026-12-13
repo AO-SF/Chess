@@ -19,8 +19,7 @@ load16 r4 r4 ; 2 plies back
 mov r5 r4
 inc20 r5
 load16 r5 r5
-cmp r5 r5 r1
-skipneq r5
+skipneq r5 r1
 jmp repetitionYes
 load16 r4 r4
 jmp repetitionFrames
@@ -58,8 +57,7 @@ store8 r0 r1
 label histPush
 mov r0 histCount
 load8 r1 r0
-cmp r2 r1 HistMax
-skipge r2
+skipge r1 HistMax
 inc r1
 store8 r0 r1
 ; shift up: histKeys[i]=histKeys[i-1] for i=count-1..1

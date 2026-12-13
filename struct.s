@@ -51,8 +51,7 @@ mul r5 r0 4
 sub r4 r4 r5
 load8 r0 wList ; king square again
 shr r0 r0 4
-cmp r5 r0 7
-skipneq r5
+skipneq r0 7
 jmp structWShieldDone
 mov r5 pm0
 add r2 r0 r5
@@ -76,8 +75,7 @@ mul r5 r0 4
 sub r4 r4 r5
 label structWShieldDone
 load8 r0 pm6
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed6
 mov r5 popTable
 add r0 r0 r5
@@ -89,15 +87,13 @@ add r4 r4 r5
 label structWPassed6
 load8 r2 pm14
 load8 r0 pm5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed5
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed5
 mov r5 popTable
 add r0 r0 r5
@@ -110,15 +106,13 @@ label structWPassed5
 load8 r0 pm13
 or r2 r2 r0
 load8 r0 pm4
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed4
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed4
 mov r5 popTable
 add r0 r0 r5
@@ -131,15 +125,13 @@ label structWPassed4
 load8 r0 pm12
 or r2 r2 r0
 load8 r0 pm3
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed3
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed3
 mov r5 popTable
 add r0 r0 r5
@@ -152,15 +144,13 @@ label structWPassed3
 load8 r0 pm11
 or r2 r2 r0
 load8 r0 pm2
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed2
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed2
 mov r5 popTable
 add r0 r0 r5
@@ -173,15 +163,13 @@ label structWPassed2
 load8 r0 pm10
 or r2 r2 r0
 load8 r0 pm1
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed1
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structWPassed1
 mov r5 popTable
 add r0 r0 r5
@@ -219,8 +207,7 @@ mul r5 r0 4
 add r4 r4 r5
 load8 r0 bList ; king square again
 shr r0 r0 4
-cmp r5 r0 0
-skipneq r5
+skipneq r0 0
 jmp structBShieldDone
 mov r5 pm8
 add r2 r0 r5
@@ -244,8 +231,7 @@ mul r5 r0 4
 add r4 r4 r5
 label structBShieldDone
 load8 r0 pm9
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed1
 mov r5 popTable
 add r0 r0 r5
@@ -257,15 +243,13 @@ sub r4 r4 r5
 label structBPassed1
 load8 r2 pm1
 load8 r0 pm10
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed2
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed2
 mov r5 popTable
 add r0 r0 r5
@@ -278,15 +262,13 @@ label structBPassed2
 load8 r0 pm2
 or r2 r2 r0
 load8 r0 pm11
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed3
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed3
 mov r5 popTable
 add r0 r0 r5
@@ -299,15 +281,13 @@ label structBPassed3
 load8 r0 pm3
 or r2 r2 r0
 load8 r0 pm12
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed4
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed4
 mov r5 popTable
 add r0 r0 r5
@@ -320,15 +300,13 @@ label structBPassed4
 load8 r0 pm4
 or r2 r2 r0
 load8 r0 pm13
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed5
 mov r5 freeTable
 add r5 r5 r2
 load8 r5 r5
 and r0 r0 r5
-cmp r5 r0 r0
-skipneqz r5
+skipneq r0 0
 jmp structBPassed5
 mov r5 popTable
 add r0 r0 r5

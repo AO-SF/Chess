@@ -5,24 +5,19 @@
 db lineTooLongStr 'info string line too long\n',0
 label readLine
 call readLineRaw
-cmp r2 r0 r0
-skipneqz r2
+skipneq r0 0
 ret ; end of input
-cmp r2 r1 r1
-skipeqz r2
+skipeq r1 0
 ret ; whole line
 mov r2 LineBufSize
 dec r2
-cmp r2 r0 r2
-skipeq r2
+skipeq r0 r2
 ret ; last line, without a newline
 label readLineDiscard
 call readLineRaw
-cmp r2 r0 r0
-skipneqz r2
+skipneq r0 0
 jmp readLineDiscarded
-cmp r2 r1 r1
-skipneqz r2
+skipneq r1 0
 jmp readLineDiscard
 label readLineDiscarded
 mov r0 lineTooLongStr
@@ -49,8 +44,7 @@ inc2 r1
 load16 r2 r1
 add r3 r2 r0
 store16 r1 r3
-cmp r2 r3 r2
-skiplt r2
+skiplt r3 r2
 jmp readLineTrim
 dec2 r1
 load16 r2 r1
@@ -64,30 +58,25 @@ mov r4 0 ; first CR/LF
 mov r0 lineBuf
 label readLineTrimLoop
 load8 r1 r0
-cmp r2 r1 r1
-skipneqz r2
+skipneq r1 0
 jmp readLineTrimEnd
 cmp r2 r1 10
 skipneq r2
 mov r3 1
 skipeq r2
 jmp readLineTrimNotLf
-cmp r2 r4 r4
-skipneqz r2
+skipneq r4 0
 mov r4 r0
 label readLineTrimNotLf
-cmp r2 r1 13
-skipeq r2
+skipeq r1 13
 jmp readLineTrimNext
-cmp r2 r4 r4
-skipneqz r2
+skipneq r4 0
 mov r4 r0
 label readLineTrimNext
 inc r0
 jmp readLineTrimLoop
 label readLineTrimEnd
-cmp r2 r4 r4
-skipneqz r2
+skipneq r4 0
 jmp readLineRawDone
 mov r1 0
 store8 r4 r1
@@ -100,8 +89,7 @@ ret
 label skipSpaces
 load8 r1 r0
 mov r2 ' '
-cmp r2 r1 r2
-skipneq r2
+skipneq r1 r2
 jmp skipSpacesNext
 cmp r2 r1 9
 skipeq r2
@@ -114,8 +102,7 @@ jmp skipSpaces
 ; after it with spaces skipped, else 0
 label matchWord
 load8 r2 r1
-cmp r3 r2 r2
-skipneqz r3
+skipneq r2 0
 jmp matchWordEnd
 load8 r3 r0
 cmp r3 r2 r3
@@ -144,8 +131,7 @@ mov r1 r0
 mov r0 0
 label strToIntLoop
 load8 r2 r1
-mov r3 '0'
-sub r2 r2 r3
+sub r2 r2 '0'
 mov r3 10
 cmp r4 r2 r3
 skiplt r4

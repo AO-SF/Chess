@@ -39,15 +39,12 @@ mov r0 0
 call pvClear ; (row 0: no previous PV)
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
-mov r1 searchStart
-store16 r1 r0
+store16 searchStart r0
 mov r0 stopFlag
 mov r1 0
 store8 r0 r1
-mov r0 ply
-store8 r0 r1
-mov r0 fp
-store16 r0 r1
+store8 ply r1
+store16 fp r1
 mov r0 nodes
 store16 r0 r1
 inc2 r0
@@ -58,8 +55,7 @@ store8 r0 r1
 mov r0 rootBestMove
 mov r1 0
 store16 r0 r1
-mov r0 ramMax
-store16 r0 r6
+store16 ramMax r6
 ; clear the killers
 mov r0 killers
 mov r1 0
@@ -70,30 +66,23 @@ inc2 r0
 store16 r0 r1
 inc2 r0
 dec r2
-cmp r3 r2 r2
-skipeqz r3
+skipeq r2 0
 jmp rootClearKillers
 ; Root moves: generate them all onto the stack, then compact the legal ones down to [rootStart,rootEnd).
 ; They stay there for the whole search, the best so far moved to the front after each iteration.
 call sideInCheck
-mov r1 inCheck
-store8 r1 r0
-mov r0 rootStart
-store16 r0 r6
-mov r0 rootCur
-store16 r0 r6
-mov r0 rootEnd ; write pointer for legal moves
-store16 r0 r6
+store8 inCheck r0
+store16 rootStart r6
+store16 rootCur r6
+store16 rootEnd r6 ; write pointer for legal moves
 call genCaps
 call genQuiets
-mov r0 rootAlpha ; (temporarily) end of the generated moves
-store16 r0 r6
+store16 rootAlpha r6 ; (temporarily) end of the generated moves
 label rootFilterLoop
 mov r0 rootCur
 load16 r1 r0
 load16 r2 rootAlpha
-cmp r2 r1 r2
-skiplt r2
+skiplt r1 r2
 jmp rootFilterDone
 load16 r4 r1
 inc2 r1
@@ -113,8 +102,7 @@ call unmakeMove
 pop16 r2 ; in check
 call stateRestore
 pop16 r0 ; move
-cmp r2 r2 r2
-skipeqz r2
+skipeq r2 0
 jmp rootFilterLoop
 mov r1 rootEnd
 load16 r2 r1
@@ -123,15 +111,12 @@ inc2 r2
 store16 r1 r2
 jmp rootFilterLoop
 label rootFilterDone
-mov r0 rootEnd
-load16 r6 r0
+load16 r6 rootEnd
 load16 r0 rootStart
-cmp r1 r0 r6
-skipneq r1
+skipneq r0 r6
 jmp rootPrintBest ; no legal moves
 load16 r1 r0
-mov r2 rootBestMove
-store16 r2 r1
+store16 rootBestMove r1
 mov r0 rootDepth
 mov r1 0
 store8 r0 r1
@@ -143,26 +128,20 @@ load8 r1 r0
 inc r1
 store8 r0 r1
 load8 r2 depthLimit
-cmp r2 r1 r2
-skiple r2
+skiple r1 r2
 jmp rootPrintBest
 mov r0 NegInf
-mov r1 rootAlpha
-store16 r1 r0
-mov r1 rootBestScore
-store16 r1 r0
+store16 rootAlpha r0
+store16 rootBestScore r0
 mov r0 0
-mov r1 rootBestPtr
-store16 r1 r0
+store16 rootBestPtr r0
 load16 r0 rootStart
-mov r1 rootCur
-store16 r1 r0
+store16 rootCur r0
 label rootMoveLoop
 mov r0 rootCur
 load16 r1 r0
 load16 r2 rootEnd
-cmp r2 r1 r2
-skiplt r2
+skiplt r1 r2
 jmp rootDepthDone
 load16 r4 r1
 inc2 r1
@@ -188,14 +167,12 @@ mov r1 1
 store8 r0 r1
 ; score=-search(-Inf, -alpha, depth-1), but after the first move first with a null window (-alpha-1, -alpha),
 ; searching again with the full window only if the move beats alpha
-mov r0 rootAlpha
-load16 r1 r0
+load16 r1 rootAlpha
 mov r0 0
 sub r1 r0 r1
 mov r0 NegInf
 mov r2 Inf
-cmp r2 r1 r2
-skipneq r2
+skipneq r1 r2
 jmp rootFullWindow ; the first move (alpha still -Inf)
 mov r0 r1
 dec r0 ; null window
@@ -206,21 +183,17 @@ push16 r0
 call search
 pop16 r1
 mov r2 NegInf
-cmp r2 r1 r2
-skipneq r2
+skipneq r1 r2
 jmp rootSearched ; it was the full window
 mov r1 0
 sub r1 r1 r0 ; our score
 load16 r2 rootAlpha
-cmps r2 r1 r2
-skipgt r2
+skipgts r1 r2
 jmp rootSearched ; no better than alpha
 load8 r2 stopFlag
-cmp r2 r2 r2
-skipeqz r2
+skipeq r2 0
 jmp rootSearched
-mov r0 rootAlpha
-load16 r1 r0
+load16 r1 rootAlpha
 mov r0 0
 sub r1 r0 r1
 mov r0 NegInf
@@ -243,33 +216,27 @@ pop16 r3
 call stateRestore
 dec2 r6
 load8 r0 stopFlag
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp rootDepthDone
 mov r0 rootBestScore
 load16 r1 r0
-cmps r2 r3 r1
-skipgt r2
+skipgts r3 r1
 jmp rootMoveLoop
 store16 r0 r3
 load16 r0 rootCur
 dec2 r0
-mov r1 rootBestPtr
-store16 r1 r0
-mov r0 rootAlpha
-store16 r0 r3
+store16 rootBestPtr r0
+store16 rootAlpha r3
 load16 r0 r6 ; the move (just popped)
 call pvUpdate ; (ply is 0)
 jmp rootMoveLoop
 label rootDepthDone
 ; a move that finished searching with the best score so far (even if stopped part way)
 load16 r0 rootBestPtr
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp rootPrintBest
 load16 r1 r0
-mov r2 rootBestMove
-store16 r2 r1
+store16 rootBestMove r1
 ; move it to the front, for the next iteration
 load16 r2 rootStart
 load16 r3 r2
@@ -277,39 +244,31 @@ store16 r2 r1
 store16 r0 r3
 call printInfo
 load8 r0 stopFlag
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp rootPrintBest
 ; stop on a mate score
 load16 r0 rootBestScore
 mov r1 MateNear
-cmps r1 r0 r1
-skiple r1
+skiples r0 r1
 jmp rootPrintBest
 mov r1 0
 sub r0 r1 r0
 mov r1 MateNear
-cmps r1 r0 r1
-skiple r1
+skiples r0 r1
 jmp rootPrintBest
 ; don't start another iteration if half the time has gone
-mov r0 timeLimit
-load16 r1 r0
-cmp r0 r1 r1
-skipneqz r0
+load16 r1 timeLimit
+skipneq r1 0
 jmp rootDepthLoop
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
 load16 r2 searchStart
 sub r0 r0 r2
-mov r2 1
-shr r1 r1 r2
-cmp r0 r0 r1
-skipge r0
+shr r1 r1 1
+skipge r0 r1
 jmp rootDepthLoop
 label rootPrintBest
-mov r0 rootStart
-load16 r6 r0
+load16 r6 rootStart
 ; info string ram N (bytes of RAM used at most, from 0x8000)
 mov r0 infoRamStr
 call puts0
@@ -343,13 +302,11 @@ load8 r0 rootDepth
 call putdec
 load16 r0 rootBestScore
 mov r1 MateNear
-cmps r1 r0 r1
-skipgt r1
+skipgts r0 r1
 jmp printInfoNotMateWin
 mov r0 infoScoreMateStr
 call puts0
-mov r0 rootBestScore
-load16 r1 r0
+load16 r1 rootBestScore
 mov r0 Mate
 sub r0 r0 r1
 inc r0
@@ -368,8 +325,7 @@ mov r0 infoScoreMateStr
 call puts0
 mov r0 '-'
 call putc0
-mov r0 rootBestScore
-load16 r1 r0
+load16 r1 rootBestScore
 mov r0 Mate
 add r0 r0 r1
 mov r1 1
@@ -402,13 +358,11 @@ mov r4 pvTable
 mov r3 PvPlies
 label printInfoPvLoop
 dec r3
-cmp r0 r3 r3
-skipneqz r0
+skipneq r3 0
 jmp printInfoPvDone
 inc2 r4
 load16 r0 r4
-cmp r1 r0 r0
-skipneqz r1
+skipneq r0 0
 jmp printInfoPvDone
 push16 r3
 push16 r4
@@ -429,8 +383,7 @@ ret
 ; setRamLimit(r0=bytes) - sets ramLimit from the RamLimit option (clamped to RamMin-RamMax)
 label setRamLimit
 mov r1 RamMin
-cmp r2 r0 r1
-skipge r2
+skipge r0 r1
 mov r0 r1
 mov r1 RamMax
 cmp r2 r0 r1
@@ -438,8 +391,7 @@ skiple r2
 mov r0 r1
 mov r1 32768
 add r0 r0 r1
-mov r1 RamListMax
-sub r0 r0 r1
+sub r0 r0 RamListMax
 mov r1 ramLimit
 store16 r1 r0
 ret

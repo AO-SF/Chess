@@ -15,8 +15,7 @@ aw perftTmp 1
 
 ; perftCommand(r0=depth) - prints each legal move with its leaf count at depth, the total and the time taken
 label perftCommand
-mov r1 perftDepth
-store16 r1 r0
+store16 perftDepth r0
 mov r0 SyscallIdTimeMonotonic32ms
 mov r1 perftTime
 syscall
@@ -26,22 +25,17 @@ store16 r0 r1
 inc2 r0
 store16 r0 r1
 call sideInCheck
-mov r1 inCheck
-store8 r1 r0
-mov r0 perftStart
-store16 r0 r6
-mov r0 perftCur
-store16 r0 r6
+store8 inCheck r0
+store16 perftStart r6
+store16 perftCur r6
 call genCaps
 call genQuiets
-mov r0 perftEnd
-store16 r0 r6
+store16 perftEnd r6
 label perftRootLoop
 mov r0 perftCur
 load16 r2 r0
 load16 r1 perftEnd
-cmp r1 r2 r1
-skiplt r1
+skiplt r2 r1
 jmp perftRootDone
 load16 r4 r2
 inc2 r2
@@ -52,8 +46,7 @@ mov r0 r4
 call makeMove
 push16 r0 ; undo
 call moverInCheck
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp perftRootUndo
 ; nodes=1 or perft(depth-1)
 mov r0 nodes
@@ -63,8 +56,7 @@ inc2 r0
 store16 r0 r1
 load16 r0 perftDepth
 dec r0
-cmp r1 r0 r0
-skipeqz r1
+skipeq r0 0
 jmp perftRootRecurse
 call nodesInc
 jmp perftRootPrint
@@ -110,8 +102,7 @@ call stateRestore
 dec2 r6 ; move
 jmp perftRootLoop
 label perftRootDone
-mov r0 perftStart
-load16 r6 r0
+load16 r6 perftStart
 mov r0 SyscallIdTimeMonotonic32ms
 mov r1 perftTimeEnd
 syscall
@@ -152,22 +143,18 @@ ret
 label perft
 push16 r0
 call sideInCheck
-mov r1 inCheck
-store8 r1 r0
-mov r0 perftTmp
-store16 r0 r6
+store8 inCheck r0
+store16 perftTmp r6
 call genCaps
 call genQuiets
-mov r0 perftTmp
-load16 r2 r0 ; cursor
+load16 r2 perftTmp ; cursor
 mov r3 r6 ; end, which is also where the list start is saved
 push16 r2
 mov r4 r2
 dec2 r4
 load16 r4 r4 ; depth
 label perftLoop
-cmp r0 r2 r3
-skiplt r0
+skiplt r2 r3
 jmp perftDone
 load16 r0 r2
 inc2 r2
@@ -179,15 +166,13 @@ call stateSave
 call makeMove
 push16 r0
 call moverInCheck
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 jmp perftUndo
 mov r0 r6
 dec20 r0
 load16 r0 r0
 dec r0
-cmp r1 r0 r0
-skipeqz r1
+skipeq r0 0
 jmp perftRecurse
 call nodesInc
 jmp perftUndo

@@ -27,8 +27,7 @@ push16 r2
 ; hash key ^= key(piece, square): an odd multiply and an xorshift of piece and square (distinct for each
 ; pair), computed rather than read from a table
 load8 r5 hashOff
-cmp r5 r5 r5
-skipeqz r5
+skipeq r5 0
 jmp pieceOnOffNoHash
 and r2 r0 15
 shl r2 r2 8
@@ -39,8 +38,7 @@ shr r5 r2 7
 xor r2 r2 r5
 load16 r5 hashKey
 xor r2 r2 r5
-mov r5 hashKey
-store16 r5 r2
+store16 hashKey r2
 label pieceOnOffNoHash
 ; pawns and kings also change the pawn and king structure (struct.s)
 skip2 r0
@@ -58,8 +56,7 @@ shl r0 r0 2; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
 load16 r5 evalBase
 add r0 r0 r5
 ; add (or subtract) the values
-cmp r5 r3 r3
-skipeqz r5
+skipeq r3 0
 jmp pieceOnOffSub
 load16 r2 r0 ; mg
 load16 r5 scoreMg
@@ -122,8 +119,7 @@ ret
 label pawnToggleIf
 and r5 r0 7
 dec4 r5
-cmp r5 r5 r5
-skipneqz r5
+skipneq r5 0
 jmp pawnToggle
 ret
 
@@ -135,8 +131,7 @@ add r0 r0 r5
 load8 r0 r0
 load8 r5 phase
 add r0 r5 r0
-mov r5 phase
-store8 r5 r0
+store8 phase r0
 ret
 label phaseSub
 and r0 r0 7
@@ -145,8 +140,7 @@ add r0 r0 r5
 load8 r0 r0
 load8 r5 phase
 sub r0 r5 r0
-mov r5 phase
-store8 r5 r0
+store8 phase r0
 ret
 
 aw hashKey 1
@@ -179,8 +173,7 @@ ret
 ; castling moves the rook, and a promotion swaps the pawn for the new piece. Finally flip the side to move.
 aw mkUndo 1
 label makeMove
-mov r1 mkMove
-store16 r1 r0
+store16 mkMove r0
 mov r1 structDirty
 mov r5 0
 store8 r1 r5
@@ -200,10 +193,8 @@ mov r5 epSq
 mov r0 0
 store16 r5 r0
 ; castling rights: a move from or to a king or rook home square loses the rights that need it there
-mov r5 castle
-load8 r0 r5
-cmp r0 r0 r0
-skipneqz r0
+load8 r0 castle
+skipneq r0 0
 jmp makeMoveCastleDone
 mov r5 castleMaskTable
 add r0 r2 r5
@@ -220,8 +211,7 @@ sub r0 r0 r5
 load8 r0 r0
 load8 r5 castle
 and r0 r0 r5
-mov r5 castle
-store8 r5 r0
+store8 castle r0
 label makeMoveCastleDone
 ; the piece leaves from and arrives on to
 mov r0 r3
@@ -248,29 +238,23 @@ skip3 r0
 jmp makeMoveFinish
 mov r5 FlagKindMask
 and r0 r0 r5
-cmp r5 r0 FlagDouble
-skipneq r5
+skipneq r0 FlagDouble
 jmp makeMoveDouble
-cmp r5 r0 FlagEp
-skipneq r5
+skipneq r0 FlagEp
 jmp makeMoveEp
 mov r5 FlagCastle
-cmp r5 r0 r5
-skipneq r5
+skipneq r0 r5
 jmp makeMoveCastle
 ; promotion: 0x0808 Q, 0x0888 R, 0x8808 B, 0x8888 N. Swap the pawn now on the to square for the new piece.
 mov r3 3
 mov r5 2184 ; 0x0888
-cmp r5 r0 r5
-skipneq r5
+skipneq r0 r5
 mov r3 2
 mov r5 34824 ; 0x8808
-cmp r5 r0 r5
-skipneq r5
+skipneq r0 r5
 mov r3 1
 mov r5 34952 ; 0x8888
-cmp r5 r0 r5
-skipneq r5
+skipneq r0 r5
 mov r3 5
 load8 r0 mkPiece
 and r0 r0 56
@@ -287,10 +271,8 @@ jmp makeMoveFinish
 label makeMoveDouble
 ; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
 load16 r0 mkTo
-mov r1 16
-xor r0 r0 r1
-mov r1 epSq
-store16 r1 r0
+xor r0 r0 16
+store16 epSq r0
 jmp makeMoveFinish
 label makeMoveEp
 ; the captured pawn is behind the to square (below it for white, above it for black)
@@ -303,12 +285,9 @@ load8 r0 r1
 call pieceOff
 mov r0 r1
 call listRemove
-mov r1 8
-shl r0 r0 r1
-mov r1 Empty
-or r0 r0 r1
-mov r1 mkUndo
-store16 r1 r0
+shl r0 r0 8
+or r0 r0 Empty
+store16 mkUndo r0
 load16 r1 mkTo
 load8 r0 mkPiece
 skip5 r0
@@ -341,8 +320,7 @@ call listMoveSq
 label makeMoveFinish
 mov r0 stm
 load8 r1 r0
-mov r2 1
-xor r1 r1 r2
+xor r1 r1 1
 store8 r0 r1
 mov r0 hashKey
 load16 r1 r0
@@ -351,8 +329,7 @@ xor r1 r1 r2
 store16 r0 r1
 ; a pawn or king moved, or a pawn was captured or promoted: update the structure score
 load8 r0 structDirty
-cmp r0 r0 r0
-skipeqz r0
+skipeq r0 0
 call structUpdate
 load16 r0 mkUndo
 ret
@@ -370,11 +347,9 @@ push16 r4
 mov r0 r1
 call listRemove
 pop16 r4
-mov r1 8
-shl r0 r0 r1
+shl r0 r0 8
 or r0 r0 r4
-mov r1 mkUndo
-store16 r1 r0
+store16 mkUndo r0
 pop16 r3
 pop16 r2
 pop16 r1
@@ -383,10 +358,8 @@ jmp makeMoveCaptureDone
 ; unmakeMove(r0=move, r1=undo) - takes back a move made by makeMove (castle, epSq and score are restored by
 ; the caller)
 label unmakeMove
-mov r2 mkMove
-store16 r2 r0
-mov r2 mkUndo
-store16 r2 r1
+store16 mkMove r0
+store16 mkUndo r1
 mov r2 stm
 load8 r3 r2
 mov r4 1
@@ -409,12 +382,10 @@ skip3 r0
 jmp unmakeMoveNotPromo
 mov r5 2048 ; 0x0800
 and r5 r0 r5
-cmp r5 r5 r5
-skipneqz r5
+skipneq r5 0
 jmp unmakeMoveNotPromo
 and r3 r3 56
-mov r5 4
-or r3 r3 r5
+or r3 r3 4
 label unmakeMoveNotPromo
 store8 r2 r3
 push16 r1
@@ -444,12 +415,10 @@ skip3 r0
 ret
 mov r5 FlagKindMask
 and r0 r0 r5
-cmp r5 r0 FlagEp
-skipneq r5
+skipneq r0 FlagEp
 jmp unmakeMoveEp
 mov r5 FlagCastle
-cmp r5 r0 r5
-skipeq r5
+skipeq r0 r5
 ret
 ; castling: rook back
 mov r0 r1
@@ -481,12 +450,10 @@ mov r0 r2
 call pawnToggle
 pop16 r0
 load16 r1 mkUndo
-mov r2 8
-shr r1 r1 r2
+shr r1 r1 8
 jmp listRestore
 label unmakeMoveCapture
-mov r2 8
-shr r0 r0 r2
+shr r0 r0 8
 mov r2 r1
 mov r1 r0
 mov r0 r2
@@ -518,24 +485,17 @@ mov r7 r5
 label stateRestore
 pop16 r5 ; return address
 pop16 r0
-mov r1 structEg
-store16 r1 r0
+store16 structEg r0
 pop16 r0
-mov r1 structMg
-store16 r1 r0
+store16 structMg r0
 pop16 r0
-mov r1 hashKey
-store16 r1 r0
+store16 hashKey r0
 pop16 r0
-mov r1 scoreEg
-store16 r1 r0
+store16 scoreEg r0
 pop16 r0
-mov r1 scoreMg
-store16 r1 r0
+store16 scoreMg r0
 pop16 r0
-mov r1 epSq
-store16 r1 r0
+store16 epSq r0
 pop16 r0
-mov r1 castle
-store16 r1 r0
+store16 castle r0
 mov r7 r5
