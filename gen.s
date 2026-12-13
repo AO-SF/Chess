@@ -3,8 +3,7 @@
 ; genCapsW() - see the top of this file
 label genCapsW
 pop16 r5
-mov r0 genRet
-store16 r0 r5
+store16 genRet r5
 mov r4 wList
 label genCapsWLoop
 load8 r5 r4
@@ -16,8 +15,7 @@ inc r4
 mov r2 33024
 or r2 r2 r5
 xor r1 r5 129
-mov r3 8
-shl r1 r1 r3
+shl r1 r1 8
 load8 r5 r2
 skip2 r5
 jmp genCapsWSlider
@@ -223,6 +221,10 @@ label genCapsWSlider
 skip0 r5
 jmp genCapsWOrth
 mov r0 r2
+inc15 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay21Hit
 label genCapsWRay21
 inc15 r0
 load8 r3 r0
@@ -236,6 +238,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay21End
 mov r0 r2
+inc17 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay22Hit
 label genCapsWRay22
 inc17 r0
 load8 r3 r0
@@ -249,6 +255,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay22End
 mov r0 r2
+dec15 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay23Hit
 label genCapsWRay23
 dec15 r0
 load8 r3 r0
@@ -262,6 +272,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay23End
 mov r0 r2
+dec17 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay24Hit
 label genCapsWRay24
 dec17 r0
 load8 r3 r0
@@ -278,6 +292,10 @@ label genCapsWOrth
 skip1 r5
 jmp genCapsWLoop
 mov r0 r2
+inc16 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay25Hit
 label genCapsWRay25
 inc16 r0
 load8 r3 r0
@@ -291,6 +309,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay25End
 mov r0 r2
+inc r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay26Hit
 label genCapsWRay26
 inc r0
 load8 r3 r0
@@ -304,6 +326,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay26End
 mov r0 r2
+dec r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay27Hit
 label genCapsWRay27
 dec r0
 load8 r3 r0
@@ -317,6 +343,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsWRay27End
 mov r0 r2
+dec16 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsWRay28Hit
 label genCapsWRay28
 dec16 r0
 load8 r3 r0
@@ -368,8 +398,7 @@ mov r7 r5
 ; genQuietsW() - see the top of this file
 label genQuietsW
 pop16 r5
-mov r0 genRet
-store16 r0 r5
+store16 genRet r5
 mov r4 wList
 label genQuietsWLoop
 load8 r5 r4
@@ -381,8 +410,7 @@ inc r4
 mov r2 33024
 or r2 r2 r5
 xor r1 r5 129
-mov r3 8
-shl r1 r1 r3
+shl r1 r1 8
 load8 r5 r2
 skip2 r5
 jmp genQuietsWSlider
@@ -536,6 +564,12 @@ label genQuietsWSlider
 skip0 r5
 jmp genQuietsWOrth
 mov r0 r2
+inc15 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay47End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay47
 inc15 r0
 load8 r3 r0
@@ -546,6 +580,12 @@ push16 r3
 jmp genQuietsWRay47
 label genQuietsWRay47End
 mov r0 r2
+inc17 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay48End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay48
 inc17 r0
 load8 r3 r0
@@ -556,6 +596,12 @@ push16 r3
 jmp genQuietsWRay48
 label genQuietsWRay48End
 mov r0 r2
+dec15 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay49End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay49
 dec15 r0
 load8 r3 r0
@@ -566,6 +612,12 @@ push16 r3
 jmp genQuietsWRay49
 label genQuietsWRay49End
 mov r0 r2
+dec17 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay50End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay50
 dec17 r0
 load8 r3 r0
@@ -579,6 +631,12 @@ label genQuietsWOrth
 skip1 r5
 jmp genQuietsWLoop
 mov r0 r2
+inc16 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay51End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay51
 inc16 r0
 load8 r3 r0
@@ -589,6 +647,12 @@ push16 r3
 jmp genQuietsWRay51
 label genQuietsWRay51End
 mov r0 r2
+inc r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay52End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay52
 inc r0
 load8 r3 r0
@@ -599,6 +663,12 @@ push16 r3
 jmp genQuietsWRay52
 label genQuietsWRay52End
 mov r0 r2
+dec r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay53End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay53
 dec r0
 load8 r3 r0
@@ -609,6 +679,12 @@ push16 r3
 jmp genQuietsWRay53
 label genQuietsWRay53End
 mov r0 r2
+dec16 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsWRay54End
+xor r3 r0 r1
+push16 r3
 label genQuietsWRay54
 dec16 r0
 load8 r3 r0
@@ -729,6 +805,10 @@ jmp attackedByWYes
 mov r2 253
 mov r4 33
 mov r1 r0
+inc15 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay55Hit
 label attackedByWRay55
 inc15 r1
 load8 r3 r1
@@ -740,7 +820,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay55End
 mov r1 r0
+inc17 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay56Hit
 label attackedByWRay56
 inc17 r1
 load8 r3 r1
@@ -752,7 +837,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay56End
 mov r1 r0
+dec15 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay57Hit
 label attackedByWRay57
 dec15 r1
 load8 r3 r1
@@ -764,7 +854,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay57End
 mov r1 r0
+dec17 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay58Hit
 label attackedByWRay58
 dec17 r1
 load8 r3 r1
@@ -776,9 +871,14 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay58End
 mov r2 254
 mov r4 34
 mov r1 r0
+inc16 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay59Hit
 label attackedByWRay59
 inc16 r1
 load8 r3 r1
@@ -790,7 +890,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay59End
 mov r1 r0
+inc r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay60Hit
 label attackedByWRay60
 inc r1
 load8 r3 r1
@@ -802,7 +907,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay60End
 mov r1 r0
+dec r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay61Hit
 label attackedByWRay61
 dec r1
 load8 r3 r1
@@ -814,7 +924,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay61End
 mov r1 r0
+dec16 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByWRay62Hit
 label attackedByWRay62
 dec16 r1
 load8 r3 r1
@@ -826,6 +941,7 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByWYes
+label attackedByWRay62End
 mov r2 38
 mov r1 r0
 inc17 r1
@@ -877,8 +993,7 @@ ret
 ; genCapsB() - see the top of this file
 label genCapsB
 pop16 r5
-mov r0 genRet
-store16 r0 r5
+store16 genRet r5
 mov r4 bList
 label genCapsBLoop
 load8 r5 r4
@@ -890,8 +1005,7 @@ inc r4
 mov r2 33024
 or r2 r2 r5
 xor r1 r5 129
-mov r3 8
-shl r1 r1 r3
+shl r1 r1 8
 load8 r5 r2
 skip2 r5
 jmp genCapsBSlider
@@ -1097,6 +1211,10 @@ label genCapsBSlider
 skip0 r5
 jmp genCapsBOrth
 mov r0 r2
+inc15 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay83Hit
 label genCapsBRay83
 inc15 r0
 load8 r3 r0
@@ -1110,6 +1228,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay83End
 mov r0 r2
+inc17 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay84Hit
 label genCapsBRay84
 inc17 r0
 load8 r3 r0
@@ -1123,6 +1245,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay84End
 mov r0 r2
+dec15 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay85Hit
 label genCapsBRay85
 dec15 r0
 load8 r3 r0
@@ -1136,6 +1262,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay85End
 mov r0 r2
+dec17 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay86Hit
 label genCapsBRay86
 dec17 r0
 load8 r3 r0
@@ -1152,6 +1282,10 @@ label genCapsBOrth
 skip1 r5
 jmp genCapsBLoop
 mov r0 r2
+inc16 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay87Hit
 label genCapsBRay87
 inc16 r0
 load8 r3 r0
@@ -1165,6 +1299,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay87End
 mov r0 r2
+inc r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay88Hit
 label genCapsBRay88
 inc r0
 load8 r3 r0
@@ -1178,6 +1316,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay88End
 mov r0 r2
+dec r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay89Hit
 label genCapsBRay89
 dec r0
 load8 r3 r0
@@ -1191,6 +1333,10 @@ xor r3 r0 r1
 push16 r3
 label genCapsBRay89End
 mov r0 r2
+dec16 r0
+load8 r3 r0
+skip6 r3
+jmp genCapsBRay90Hit
 label genCapsBRay90
 dec16 r0
 load8 r3 r0
@@ -1242,8 +1388,7 @@ mov r7 r5
 ; genQuietsB() - see the top of this file
 label genQuietsB
 pop16 r5
-mov r0 genRet
-store16 r0 r5
+store16 genRet r5
 mov r4 bList
 label genQuietsBLoop
 load8 r5 r4
@@ -1255,8 +1400,7 @@ inc r4
 mov r2 33024
 or r2 r2 r5
 xor r1 r5 129
-mov r3 8
-shl r1 r1 r3
+shl r1 r1 8
 load8 r5 r2
 skip2 r5
 jmp genQuietsBSlider
@@ -1410,6 +1554,12 @@ label genQuietsBSlider
 skip0 r5
 jmp genQuietsBOrth
 mov r0 r2
+inc15 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay109End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay109
 inc15 r0
 load8 r3 r0
@@ -1420,6 +1570,12 @@ push16 r3
 jmp genQuietsBRay109
 label genQuietsBRay109End
 mov r0 r2
+inc17 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay110End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay110
 inc17 r0
 load8 r3 r0
@@ -1430,6 +1586,12 @@ push16 r3
 jmp genQuietsBRay110
 label genQuietsBRay110End
 mov r0 r2
+dec15 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay111End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay111
 dec15 r0
 load8 r3 r0
@@ -1440,6 +1602,12 @@ push16 r3
 jmp genQuietsBRay111
 label genQuietsBRay111End
 mov r0 r2
+dec17 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay112End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay112
 dec17 r0
 load8 r3 r0
@@ -1453,6 +1621,12 @@ label genQuietsBOrth
 skip1 r5
 jmp genQuietsBLoop
 mov r0 r2
+inc16 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay113End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay113
 inc16 r0
 load8 r3 r0
@@ -1463,6 +1637,12 @@ push16 r3
 jmp genQuietsBRay113
 label genQuietsBRay113End
 mov r0 r2
+inc r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay114End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay114
 inc r0
 load8 r3 r0
@@ -1473,6 +1653,12 @@ push16 r3
 jmp genQuietsBRay114
 label genQuietsBRay114End
 mov r0 r2
+dec r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay115End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay115
 dec r0
 load8 r3 r0
@@ -1483,6 +1669,12 @@ push16 r3
 jmp genQuietsBRay115
 label genQuietsBRay115End
 mov r0 r2
+dec16 r0
+load8 r3 r0
+skip6 r3
+jmp genQuietsBRay116End
+xor r3 r0 r1
+push16 r3
 label genQuietsBRay116
 dec16 r0
 load8 r3 r0
@@ -1603,6 +1795,10 @@ jmp attackedByBYes
 mov r2 253
 mov r4 25
 mov r1 r0
+inc15 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay117Hit
 label attackedByBRay117
 inc15 r1
 load8 r3 r1
@@ -1614,7 +1810,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay117End
 mov r1 r0
+inc17 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay118Hit
 label attackedByBRay118
 inc17 r1
 load8 r3 r1
@@ -1626,7 +1827,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay118End
 mov r1 r0
+dec15 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay119Hit
 label attackedByBRay119
 dec15 r1
 load8 r3 r1
@@ -1638,7 +1844,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay119End
 mov r1 r0
+dec17 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay120Hit
 label attackedByBRay120
 dec17 r1
 load8 r3 r1
@@ -1650,9 +1861,14 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay120End
 mov r2 254
 mov r4 26
 mov r1 r0
+inc16 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay121Hit
 label attackedByBRay121
 inc16 r1
 load8 r3 r1
@@ -1664,7 +1880,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay121End
 mov r1 r0
+inc r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay122Hit
 label attackedByBRay122
 inc r1
 load8 r3 r1
@@ -1676,7 +1897,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay122End
 mov r1 r0
+dec r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay123Hit
 label attackedByBRay123
 dec r1
 load8 r3 r1
@@ -1688,7 +1914,12 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay123End
 mov r1 r0
+dec16 r1
+load8 r3 r1
+skip6 r3
+jmp attackedByBRay124Hit
 label attackedByBRay124
 dec16 r1
 load8 r3 r1
@@ -1700,6 +1931,7 @@ and r3 r3 r2
 cmp r3 r3 r4
 skipneq r3
 jmp attackedByBYes
+label attackedByBRay124End
 mov r2 30
 mov r1 r0
 inc17 r1

@@ -51,6 +51,7 @@ jmp quit
 requireend lib/std/io/fput.s
 requireend lib/std/io/fputdec.s
 requireend lib/std/int32/int32fput.s
+requireend lib/std/int32/int32str.s ; directly, so that its variable comes before layout.s (see there)
 requireend lib/std/int32/int32add.s
 requireend lib/std/int32/int32mul.s
 requireend lib/std/int32/int32div.s

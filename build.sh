@@ -14,6 +14,14 @@ for prog in chess bench; do
 		if [ "$at" != 8100 ]; then
 			echo "error: board at 0x$at, not 0x8100: change ramPad in layout.s by $((0x8100 - 0x$at))"; exit 1
 		fi
+		# nothing may follow lineBuf: the command loop's stack starts right after it (a library's variables
+		# land there if its file is only pulled in by another library's requireend: requireend it in chess.s)
+		lb=$(echo "$out" | grep -o 'symbol=lineBuf, ramOffset=[0-9A-F]*' | sed 's/.*=//')
+		after=$(echo "$out" | grep -o 'symbol=[A-Za-z0-9_]*, ramOffset=[0-9A-F]*' | sed 's/symbol=//; s/, ramOffset=/ /' |
+			while read -r sym off; do [ $((0x$off)) -gt $((0x$lb)) ] && echo -n "$sym "; done; true)
+		if [ -n "$after" ]; then
+			echo "error: variables after lineBuf: $after"; exit 1
+		fi
 	fi
 	# The assembler merges a db/dw line into another holding the same bytes: fatal for a table spread over
 	# several lines, which must stay contiguous

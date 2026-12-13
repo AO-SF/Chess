@@ -48,17 +48,30 @@ def step(reg, d):
 	elif d < 0:
 		w('dec%s %s' % ('' if d == -1 else -d, reg))
 
+# The first RAY steps of each ray are unrolled (an empty square then costs step, load and skip, with no jump
+# back); the rest loop. A ray has at most 7 squares: the 8th step is always off the board, which isn't empty.
+import os
+RAY = int(os.environ.get('RAY', 1))
+
 def rayCaps(side, d, prefix):
 	loop = newLabel(prefix + 'Ray')
 	hit = loop + 'Hit'
 	end = loop + 'End'
 	w('mov r0 r2')
-	w('label ' + loop)
-	step('r0', d)
-	w('load8 r3 r0')
-	w('skip6 r3')
-	w('jmp ' + hit)
-	w('jmp ' + loop)
+	for k in range(RAY):
+		step('r0', d)
+		w('load8 r3 r0')
+		w('skip6 r3')
+		w('jmp ' + hit)
+	if RAY < 7:
+		w('label ' + loop)
+		step('r0', d)
+		w('load8 r3 r0')
+		w('skip6 r3')
+		w('jmp ' + hit)
+		w('jmp ' + loop)
+	else:
+		w('jmp ' + end)
 	w('label ' + hit)
 	w('skip%d r3' % side['enemyBit'])
 	w('jmp ' + end)
@@ -70,14 +83,22 @@ def rayQuiets(side, d, prefix):
 	loop = newLabel(prefix + 'Ray')
 	end = loop + 'End'
 	w('mov r0 r2')
-	w('label ' + loop)
-	step('r0', d)
-	w('load8 r3 r0')
-	w('skip6 r3')
-	w('jmp ' + end)
-	w('xor r3 r0 r1')
-	w('push16 r3')
-	w('jmp ' + loop)
+	for k in range(RAY):
+		step('r0', d)
+		w('load8 r3 r0')
+		w('skip6 r3')
+		w('jmp ' + end)
+		w('xor r3 r0 r1')
+		w('push16 r3')
+	if RAY < 7:
+		w('label ' + loop)
+		step('r0', d)
+		w('load8 r3 r0')
+		w('skip6 r3')
+		w('jmp ' + end)
+		w('xor r3 r0 r1')
+		w('push16 r3')
+		w('jmp ' + loop)
 	w('label ' + end)
 
 def leaper(side, offsets, bit, prefix):
@@ -107,8 +128,7 @@ def pieceLoopStart(side, name):
 	w('; %s%s() - see the top of this file' % (name, S))
 	w('label %s%s' % (name, S))
 	w('pop16 r5')
-	w('mov r0 genRet')
-	w('store16 r0 r5')
+	w('store16 genRet r5')
 	w('mov r4 %sList' % side['own'])
 	w('label %s%sLoop' % (name, S))
 	w('load8 r5 r4')
@@ -121,8 +141,7 @@ def pieceLoopStart(side, name):
 	w('or r2 r2 r5')
 	w('mov r1 129')
 	w('xor r1 r5 r1')
-	w('mov r3 8')
-	w('shl r1 r1 r3')
+	w('shl r1 r1 8')
 	w('load8 r5 r2')
 	# dispatch on type: bit 2 clear = slider (bit 0 diagonal, bit 1 orthogonal); else P=4 N=5 K=6
 	w('skip2 r5')
@@ -365,17 +384,26 @@ def attacked(side):
 		for d in dirs:
 			loop = newLabel(pre + 'Ray')
 			w('mov r1 r0')
-			w('label ' + loop)
-			step('r1', d)
-			w('load8 r3 r1')
-			w('skip6 r3')
-			w('jmp %sHit' % loop)
-			w('jmp ' + loop)
+			for k in range(RAY):
+				step('r1', d)
+				w('load8 r3 r1')
+				w('skip6 r3')
+				w('jmp %sHit' % loop)
+			if RAY < 7:
+				w('label ' + loop)
+				step('r1', d)
+				w('load8 r3 r1')
+				w('skip6 r3')
+				w('jmp %sHit' % loop)
+				w('jmp ' + loop)
+			else:
+				w('jmp %sEnd' % loop)
 			w('label %sHit' % loop)
 			w('and r3 r3 r2')
 			w('cmp r3 r3 r4')
 			w('skipneq r3')
 			w('jmp ' + yes)
+			w('label %sEnd' % loop)
 	# king
 	w('mov r2 %d' % side['K'])
 	w('mov r1 r0')
