@@ -634,8 +634,8 @@ push16 r3 ; cursor
 push16 r3 ; end
 mov r3 2
 push16 r3 ; stage
-mov r3 0
-push16 r3 ; in check
+mov r3 1
+push16 r3 ; in check: not known (qsearch doesn't test), so 1 for moverInCheckFast
 mov r3 hashKey
 load16 r3 r3
 push16 r3 ; hash key
@@ -915,7 +915,7 @@ push16 r0
 call stateSave
 call makeMove
 push16 r0
-call moverInCheck
+call moverInCheckFast
 cmp r0 r0 r0
 skipeqz r0
 jmp searchIllegal
@@ -1333,4 +1333,53 @@ mov r3 0
 ret
 label searchIsPvsMoveNo
 mov r3 1
+ret
+
+; moverInCheckFast() - moverInCheck after makeMove in the search, skipping the attack test when the move can't
+; have exposed the mover's king: not a king move or special move, not made in check (from the frame's flag,
+; which qsearch frames set as they don't know), and from a square not on a line with the king.
+label moverInCheckFast
+mov r0 mkPiece
+load8 r0 r0
+mov r1 7
+and r0 r0 r1
+mov r1 6
+cmp r0 r0 r1
+skipneq r0
+jmp moverInCheck ; king move
+mov r0 mkMove
+load16 r0 r0
+skip3 r0
+jmp moverInCheckFastNotSpecial
+jmp moverInCheck
+label moverInCheckFastNotSpecial
+mov r1 fp
+load16 r1 r1
+inc18 r1
+load16 r1 r1
+cmp r1 r1 r1
+skipeqz r1
+jmp moverInCheck ; we were in check
+; the mover's king square (stm has flipped: the mover is the other side)
+mov r1 stm
+load8 r1 r1
+mov r2 bList
+cmp r1 r1 r1
+skipeqz r1
+mov r2 wList
+load8 r2 r2 ; king square (index 0)
+mov r1 8
+shr r0 r0 r1
+mov r1 119
+and r0 r0 r1 ; from
+sub r0 r0 r2
+mov r1 alignTable
+add r0 r0 r1
+mov r1 119
+add r0 r0 r1
+load8 r0 r0
+cmp r0 r0 r0
+skipeqz r0
+jmp moverInCheck ; on a line with the king
+mov r0 0
 ret

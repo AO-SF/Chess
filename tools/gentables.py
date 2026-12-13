@@ -173,6 +173,17 @@ def main():
 		pr[0x18 | t] = rank
 	pr[64] = 1
 	out.append(emit_bytes('pieceRankTable', pr))
+	# alignTable: 239 bytes indexed by (square a)-(square b)+119 (0x88 squares): 1 if they share a rank, file or
+	# diagonal (so a piece moving off a could uncover an attack on a king on b), else 0
+	al = [0] * 239
+	for a in range(128):
+		for b in range(128):
+			if a & 0x88 or b & 0x88 or a == b:
+				continue
+			fa, ra, fb, rb = a & 7, a >> 4, b & 7, b >> 4
+			if fa == fb or ra == rb or abs(fa - fb) == abs(ra - rb):
+				al[a - b + 119] = 1
+	out.append(emit_bytes('alignTable', al))
 	print('\n'.join(out))
 
 main()
