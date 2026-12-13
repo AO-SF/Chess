@@ -712,12 +712,12 @@ label search
 mov r3 0
 cmps r3 r2 r3
 skipgt r3
-jmp qsearch
+jmp searchLeaf
 mov r3 ramLimit
 load16 r3 r3
 cmp r3 r6 r3
 skiplt r3
-jmp qsearch ; out of RAM for more full-width plies
+jmp searchLeaf ; out of RAM for more full-width plies
 call nodeTick
 mov r5 fp
 load16 r4 r5
@@ -739,47 +739,16 @@ push16 r0 ; in check
 mov r1 hashKey
 load16 r1 r1
 push16 r1 ; hash key
-; Repetition? Compare our key with the positions 2, 4, 6... plies back (same side to move): first up the
-; frames of this search, then, past the root, in the game history from the position command. Any repeat
-; counts as a draw.
+; a repeated position is a draw
 mov r4 fp
 load16 r4 r4
-mov r2 ply
-load8 r2 r2
-label searchRepFrames
-dec2 r2
-mov r3 0
-cmps r3 r2 r3
-skipgt r3
-jmp searchRepHist
-load16 r4 r4
-load16 r4 r4
-mov r5 r4
-inc20 r5
-load16 r5 r5
-cmp r5 r5 r1
-skipneq r5
+load16 r4 r4 ; the parent's frame
+push16 r0
+call repetition
+cmp r1 r0 r0
+pop16 r0
+skipeqz r1
 jmp searchReturnZero
-jmp searchRepFrames
-label searchRepHist
-mov r3 0
-sub r2 r3 r2 ; index into histKeys
-label searchRepHistLoop
-mov r3 histCount
-load8 r3 r3
-cmp r3 r2 r3
-skiplt r3
-jmp searchRepDone
-mov r3 histKeys
-add r3 r3 r2
-add r3 r3 r2
-load16 r3 r3
-cmp r3 r3 r1
-skipneq r3
-jmp searchReturnZero
-inc2 r2
-jmp searchRepHistLoop
-label searchRepDone
 cmp r1 r0 r0
 skipneqz r1
 jmp searchNoExtension
@@ -1299,6 +1268,83 @@ mov r5 r4
 inc8 r5
 load16 r0 r5
 jmp searchReturn
+; A leaf goes to qsearch, which doesn't look for repetitions, so check here for one after a quiet move from a
+; full-width node (captures and moves from qsearch can't repeat a position, and qsearch nodes don't keep the
+; hash key).
+label searchLeaf
+mov r4 fp
+load16 r4 r4
+cmp r5 r4 r4
+skipneqz r5
+jmp searchLeafRep ; a root move (the root has no frame)
+mov r5 r4
+inc16 r5
+load16 r5 r5
+mov r3 1
+cmp r5 r5 r3
+skipeq r5
+jmp qsearch ; the parent's stage isn't quiet moves
+label searchLeafRep
+push16 r0
+push16 r1
+mov r1 hashKey
+load16 r1 r1
+call repetition
+mov r2 r0
+pop16 r1
+pop16 r0
+cmp r2 r2 r2
+skipneqz r2
+jmp qsearch
+mov r0 0
+ret
+
+; repetition(r1=key, r4=the parent's frame) - returns r0=1 if the key matches a position 2, 4, 6... plies back
+; (same side to move): first up the frames of this search, then, past the root, in the game history from the
+; position command. Any repeat counts as a draw. Uses ply (this node's).
+label repetition
+mov r2 ply
+load8 r2 r2
+label repetitionFrames
+dec2 r2
+mov r3 0
+cmps r3 r2 r3
+skipgt r3
+jmp repetitionHist
+load16 r4 r4 ; 2 plies back
+mov r5 r4
+inc20 r5
+load16 r5 r5
+cmp r5 r5 r1
+skipneq r5
+jmp repetitionYes
+load16 r4 r4
+jmp repetitionFrames
+label repetitionHist
+mov r3 0
+sub r2 r3 r2 ; index into histKeys
+label repetitionHistLoop
+mov r3 histCount
+load8 r3 r3
+cmp r3 r2 r3
+skiplt r3
+jmp repetitionNo
+mov r3 histKeys
+add r3 r3 r2
+add r3 r3 r2
+load16 r3 r3
+cmp r3 r3 r1
+skipneq r3
+jmp repetitionYes
+inc2 r2
+jmp repetitionHistLoop
+label repetitionNo
+mov r0 0
+ret
+label repetitionYes
+mov r0 1
+ret
+
 label searchReturnZero
 mov r0 0
 label searchReturn

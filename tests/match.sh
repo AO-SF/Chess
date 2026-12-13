@@ -4,7 +4,7 @@
 # Usage: tests/match.sh A B [games] [nodes] [concurrency] [extra fastchess args...]
 # e.g. cp chess /tmp/old; (make a change); ./build.sh; tests/match.sh chess /tmp/old 400 2000 8
 # Needs fastchess (FASTCHESS, default ronitron's copy), an opening book (BOOK, default 8moves_v3.pgn) and a
-# python with python-chess (PY).
+# python with python-chess (PY). PGN=file saves the games.
 set -e
 cd "$(dirname "$0")/.."
 A=$(realpath "$1"); B=$(realpath "$2")
@@ -18,4 +18,5 @@ PY="${PY:-/tmp/claude-1000/s/663736107760/scratchpad/venv/bin/python}"
 BRIDGE=$(realpath tools/bridge.py)
 "$FASTCHESS" -engine cmd="$PY" args="$BRIDGE --emu --engine $A" name=A -engine cmd="$PY" args="$BRIDGE --emu --engine $B" name=B \
 	-each tc=inf nodes="$NODES" -rounds $((GAMES / 2)) -games 2 -repeat -concurrency "$CONC" \
-	-openings file="$BOOK" format=pgn order=random -recover -ratinginterval 50 "$@"
+	-openings file="$BOOK" format=pgn order=random -recover -ratinginterval 50 \
+	-pgnout file="${PGN:-/dev/null}" "$@"
