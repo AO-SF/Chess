@@ -385,6 +385,47 @@ inc2 r5
 load16 r3 r5 ; alpha
 skipgts r2 r3
 jmp searchStageEnd ; eval+victim+margin<=alpha
+; Bad captures in qsearch: skip a capture by a piece worth more than its victim when a pawn of the victim's side
+; guards the square (a cheap stand-in for SEE)
+and r2 r0 119
+mov r3 BoardBase
+or r2 r2 r3 ; victim square
+load8 r3 r2
+mov r5 pieceRankTable
+add r3 r3 r5
+load8 r3 r3 ; victim rank
+shr r1 r0 8
+and r1 r1 119
+mov r5 BoardBase
+or r1 r1 r5
+load8 r1 r1
+mov r5 pieceRankTable
+add r1 r1 r5
+load8 r1 r1 ; attacker rank
+skipgt r1 r3
+jmp searchTakeMove
+; the victim's pawns that could guard it: black ones at +15/+17 with white to move, white ones at -17/-15
+add r1 r2 15
+mov r3 BP
+load8 r5 stm
+skipeq r5 0
+sub r1 r2 17
+skipeq r5 0
+mov r3 WP
+and r5 r1 136
+skipeq r5 0
+jmp searchBadSecond
+load8 r5 r1
+skipneq r5 r3
+jmp searchNext ; guarded
+label searchBadSecond
+inc2 r1
+and r5 r1 136
+skipeq r5 0
+jmp searchTakeMove
+load8 r5 r1
+skipneq r5 r3
+jmp searchNext ; guarded
 label searchTakeMove
 push16 r0
 call stateSave

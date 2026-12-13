@@ -90,7 +90,7 @@ each move the time in the engine's final `info nodes N time T` line.
   are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
   and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
-- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning), check extensions,
+- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim), check extensions,
   null move pruning, reverse futility and futility pruning, late move reductions, iterative deepening with
   the previous iteration's principal variation searched first, killer moves, MVV-LVA capture ordering, and
   repetition detection with a 16 bit hash. A triangular PV table (72 bytes) gives the whole line in the info
@@ -130,6 +130,8 @@ The pruning was re-tested the same way, each feature switched off in turn agains
 LMR -4, null move +6 (all but delta within noise: at the depths the board reaches they hardly matter). A delta
 margin of 50 instead of 200 is +27 +/- 15 (2000 games) at 120+1 and +9 +/- 28 (600 games) at 600+5; 100 was
 +25 and -15, 25 and 300 worse.
+Skipping qsearch captures by a piece worth more than its victim when a pawn guards the victim (a cheap stand-in
+for SEE, 14% fewer nodes at bench depth 4) is +6 +/- 15 at 120+1 (2000 games) and +41 +/- 28 at 600+5 (600 games).
 
 ## Speed
 
