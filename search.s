@@ -50,14 +50,11 @@ jmp qsearchStandPat ; eval>=beta
 cmps r3 r2 r0
 skiple r3
 mov r0 r2 ; alpha=max(alpha, eval)
-mov r5 ply
-load8 r5 r5
-mov r3 MaxPly
-cmp r3 r5 r3
+load8 r5 ply
+cmp r3 r5 MaxPly
 skiplt r3
 jmp qsearchStandPat
-mov r3 ramLimit
-load16 r3 r3
+load16 r3 ramLimit
 cmp r3 r6 r3
 skiplt r3
 jmp qsearchStandPat ; out of RAM
@@ -81,18 +78,15 @@ mov r3 2
 push16 r3 ; stage
 mov r3 1
 push16 r3 ; in check: not known (qsearch doesn't test), so 1 for moverInCheckFast
-mov r3 hashKey
-load16 r3 r3
+load16 r3 hashKey
 push16 r3 ; hash key
 push16 r2 ; eval
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc12 r5
 store16 r5 r6
 call genCaps
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 inc14 r4
 store16 r4 r6
 jmp searchNext
@@ -107,12 +101,10 @@ ret
 ; if it left our king attacked, search the child with the window negated, take it back, and update
 ; best/alpha, returning at once on a beta cutoff. With no legal moves it's mate (-Mate+ply) or stalemate (0).
 label search
-mov r3 0
-cmps r3 r2 r3
+cmps r3 r2 0
 skipgt r3
 jmp searchLeaf
-mov r3 ramLimit
-load16 r3 r3
+load16 r3 ramLimit
 cmp r3 r6 r3
 skiplt r3
 jmp searchLeaf ; out of RAM for more full-width plies
@@ -134,12 +126,10 @@ push16 r3 ; end
 push16 r3 ; stage
 call sideInCheck
 push16 r0 ; in check
-mov r1 hashKey
-load16 r1 r1
+load16 r1 hashKey
 push16 r1 ; hash key
 ; a repeated position is a draw
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 load16 r4 r4 ; the parent's frame
 push16 r0
 call repetition
@@ -151,8 +141,7 @@ cmp r1 r0 r0
 skipneqz r1
 jmp searchNoExtension
 ; check extension
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 inc6 r4
 load16 r1 r4
 inc r1
@@ -161,8 +150,7 @@ label searchNoExtension
 call evaluate
 push16 r0 ; eval
 ; Pruning, when not in check (r0=eval, r4=frame):
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc18 r5
 load16 r1 r5 ; in check
@@ -179,8 +167,7 @@ jmp searchGen ; no pruning near mate scores
 inc2 r5
 load16 r2 r5 ; depth
 ; reverse futility (static null move): at depth 1-3, if eval-RfpMargin*depth>=beta, assume a cutoff
-mov r3 3
-cmps r3 r2 r3
+cmps r3 r2 3
 skiple r3
 jmp searchNull
 mov r3 RfpMargin
@@ -195,15 +182,13 @@ jmp searchReturn
 ; R=2 plies shallower, 3 from depth 7), cut off. Not after another null move (the parent's stage is 3), nor
 ; with too little material.
 label searchNull
-mov r3 2
-cmps r3 r2 r3
+cmps r3 r2 2
 skipge r3
 jmp searchGen
 cmps r3 r0 r1
 skipge r3
 jmp searchGen
-mov r3 phase
-load8 r3 r3
+load8 r3 phase
 mov r5 NullMinPhase
 cmp r3 r3 r5
 skipge r3
@@ -229,8 +214,7 @@ mov r3 0
 store16 r0 r3
 mov r0 stm
 load8 r3 r0
-mov r5 1
-xor r3 r3 r5
+xor r3 r3 1
 store8 r0 r3
 mov r0 hashKey
 load16 r3 r0
@@ -252,8 +236,7 @@ sub r0 r0 r1 ; -beta
 mov r1 r0
 inc r1
 dec3 r2
-mov r3 4
-cmps r3 r2 r3
+cmps r3 r2 4
 skiplt r3 ; R=3 when depth-3>=4
 dec r2
 call search
@@ -265,18 +248,15 @@ dec r1
 store8 r0 r1
 mov r0 stm
 load8 r1 r0
-mov r5 1
-xor r1 r1 r5
+xor r1 r1 1
 store8 r0 r1
 call stateRestore ; (keeps r3)
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc16 r5
 mov r0 0
 store16 r5 r0 ; stage 0 again
-mov r0 stopFlag
-load8 r0 r0
+load8 r0 stopFlag
 cmp r0 r0 r0
 skipeqz r0
 jmp searchReturnZero
@@ -293,21 +273,18 @@ skiplt r5
 mov r0 r1
 jmp searchReturn
 label searchGen
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc12 r5
 store16 r5 r6
 call genCaps
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 inc14 r4
 store16 r4 r6
 ; The move loop: take the next move from [cursor,end) (for captures, first swapping the best remaining one to
 ; the cursor), and when the stage's moves run out, go to searchStageEnd.
 label searchNext
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc12 r5
 load16 r0 r5 ; cursor
@@ -318,13 +295,11 @@ skiplt r2
 jmp searchStageEnd
 inc2 r5
 load16 r2 r5 ; stage
-mov r3 1
-cmp r3 r2 r3
+cmp r3 r2 1
 skipeq r3
 call pickBest
 label searchTake
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc12 r5
 load16 r1 r5
@@ -346,8 +321,7 @@ mov r3 FlagPromo
 cmp r2 r2 r3
 skipneq r2
 jmp searchTakeMove
-mov r2 119
-and r2 r0 r2
+and r2 r0 119
 mov r3 BoardBase
 or r2 r2 r3
 load8 r2 r2 ; victim (Empty for en passant: counts as a pawn)
@@ -391,8 +365,7 @@ call moverInCheckFast
 cmp r0 r0 r0
 skipeqz r0
 jmp searchIllegal
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc10 r5
 load16 r0 r5
@@ -406,8 +379,7 @@ mov r3 0
 mov r5 r4
 inc16 r5
 load16 r1 r5 ; stage
-mov r2 1
-cmp r2 r1 r2
+cmp r2 r1 1
 skipeq r2
 jmp searchNoReduce
 inc2 r5
@@ -418,17 +390,14 @@ jmp searchNoReduce
 mov r5 r4
 inc6 r5
 load16 r1 r5 ; depth
-mov r2 3
-cmps r2 r1 r2
+cmps r2 r1 3
 skipge r2
 jmp searchNoReduce
-mov r2 4
-cmp r2 r0 r2 ; legal
+cmp r2 r0 4; legal
 skipge r2
 jmp searchNoReduce
 mov r3 1
-mov r2 10
-cmp r2 r0 r2
+cmp r2 r0 10
 skiplt r2
 mov r3 2
 label searchNoReduce
@@ -454,8 +423,7 @@ sub r0 r3 r0
 sub r1 r3 r1
 call searchChild
 ; search again?
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
@@ -506,13 +474,11 @@ pop16 r3 ; score
 dec2 r6 ; undo
 call stateRestore
 dec2 r6 ; move
-mov r5 stopFlag
-load8 r5 r5
+load8 r5 stopFlag
 cmp r5 r5 r5
 skipeqz r5
 jmp searchReturnZero
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc8 r5
 load16 r0 r5 ; best
@@ -542,10 +508,8 @@ mov r1 1
 cmp r0 r0 r1
 skipeq r0
 jmp searchCutoffDone
-mov r0 ply
-load8 r0 r0
-mov r1 KillerPlies
-cmp r1 r0 r1
+load8 r0 ply
+cmp r1 r0 KillerPlies
 skiplt r1
 jmp searchCutoffDone
 mov r1 2
@@ -579,8 +543,7 @@ jmp searchNext
 ; End of a stage: after the captures (stage 0) generate the quiet moves over the captures' space (stage 1);
 ; after the quiet moves or the qsearch captures, finish.
 label searchStageEnd
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc16 r5
 load16 r0 r5 ; stage
@@ -598,8 +561,7 @@ jmp searchQuiets
 mov r5 r4
 inc6 r5
 load16 r0 r5 ; depth
-mov r1 1
-cmp r1 r0 r1
+cmp r1 r0 1
 skipeq r1
 jmp searchQuiets
 mov r5 r4
@@ -639,8 +601,7 @@ mov r5 r4
 inc12 r5
 store16 r5 r6
 call genQuiets
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc14 r5
 store16 r5 r6
@@ -648,8 +609,7 @@ call killersFirst
 jmp searchNext
 ; All moves searched: return the best score, or mate/stalemate if there were no legal moves
 label searchDone
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 mov r5 r4
 inc10 r5
 load16 r0 r5 ; legal
@@ -661,8 +621,7 @@ load16 r0 r5 ; in check
 cmp r1 r0 r0
 skipneqz r1
 jmp searchReturnZero ; stalemate
-mov r0 ply
-load8 r0 r0
+load8 r0 ply
 mov r1 NegMate
 add r0 r1 r0
 jmp searchReturn
@@ -686,8 +645,7 @@ ret
 ; full-width node (captures and moves from qsearch can't repeat a position, and qsearch nodes don't keep the
 ; hash key).
 label searchLeaf
-mov r4 fp
-load16 r4 r4
+load16 r4 fp
 cmp r5 r4 r4
 skipneqz r5
 jmp searchLeafRep ; a root move (the root has no frame)
@@ -701,8 +659,7 @@ jmp qsearch ; the parent's stage isn't quiet moves
 label searchLeafRep
 push16 r0
 push16 r1
-mov r1 hashKey
-load16 r1 r1
+load16 r1 hashKey
 call repetition
 mov r2 r0
 pop16 r1
@@ -756,30 +713,26 @@ ret
 ; have exposed the mover's king: not a king move or special move, not made in check (from the frame's flag,
 ; which qsearch frames set as they don't know), and from a square not on a line with the king.
 label moverInCheckFast
-mov r0 mkPiece
-load8 r0 r0
+load8 r0 mkPiece
 mov r1 7
 and r0 r0 r1
 mov r1 6
 cmp r0 r0 r1
 skipneq r0
 jmp moverInCheck ; king move
-mov r0 mkMove
-load16 r0 r0
+load16 r0 mkMove
 skip3 r0
 jmp moverInCheckFastNotSpecial
 jmp moverInCheck
 label moverInCheckFastNotSpecial
-mov r1 fp
-load16 r1 r1
+load16 r1 fp
 inc18 r1
 load16 r1 r1
 cmp r1 r1 r1
 skipeqz r1
 jmp moverInCheck ; we were in check
 ; the mover's king square (stm has flipped: the mover is the other side)
-mov r1 stm
-load8 r1 r1
+load8 r1 stm
 mov r2 bList
 cmp r1 r1 r1
 skipeqz r1
@@ -831,10 +784,8 @@ cmp r0 r0 r0
 skipneqz r0
 jmp nodeTickTime ; no limit
 push16 r2
-mov r0 nodes
-load16 r0 r0
-mov r1 nodeLimit
-load16 r1 r1
+load16 r0 nodes
+load16 r1 nodeLimit
 cmp r2 r0 r1 ; high words
 skipeq r2
 jmp nodeTickNodesCmp
@@ -863,8 +814,7 @@ jmp nodeTickDone
 push16 r2
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
-mov r2 searchStart
-load16 r2 r2
+load16 r2 searchStart
 sub r0 r0 r2
 pop16 r2
 cmp r0 r0 r1

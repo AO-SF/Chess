@@ -26,23 +26,18 @@ label pieceOnOff
 push16 r2
 ; hash key ^= key(piece, square): an odd multiply and an xorshift of piece and square (distinct for each
 ; pair), computed rather than read from a table
-mov r5 hashOff
-load8 r5 r5
+load8 r5 hashOff
 cmp r5 r5 r5
 skipeqz r5
 jmp pieceOnOffNoHash
-mov r5 15
-and r2 r0 r5
-mov r5 8
-shl r2 r2 r5
+and r2 r0 15
+shl r2 r2 8
 add r2 r2 r1
 mov r5 40503
 mul r2 r2 r5
-mov r5 7
-shr r5 r2 r5
+shr r5 r2 7
 xor r2 r2 r5
-mov r5 hashKey
-load16 r5 r5
+load16 r5 hashKey
 xor r2 r2 r5
 mov r5 hashKey
 store16 r5 r2
@@ -54,16 +49,12 @@ skip0 r0
 jmp pieceOnOffStruct ; P, K (N has bit 0 set)
 label pieceOnOffEval
 ; r0=address of the [mg][eg] entry in evalTable: evalTable+(type-1)*512+colour*32+sq*4
-mov r5 8
-and r2 r0 r5 ; colour*8
-mov r5 7
-and r0 r0 r5
-mov r5 7
-shl r0 r0 r5 ; type*128
+and r2 r0 8; colour*8
+and r0 r0 7
+shl r0 r0 7; type*128
 add r0 r0 r2
 add r0 r0 r1 ; +0x8100+sq
-mov r5 2
-shl r0 r0 r5 ; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
+shl r0 r0 2; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
 mov r5 evalTable
 add r0 r0 r5
 mov r5 1536 ; type 1 is at the start of the table (512), and the wrapped 0x400 (1024)
@@ -73,15 +64,12 @@ cmp r5 r3 r3
 skipeqz r5
 jmp pieceOnOffSub
 load16 r2 r0 ; mg
-mov r5 scoreMg
-load16 r5 r5
+load16 r5 scoreMg
 add r2 r2 r5
-mov r5 scoreMg
-store16 r5 r2
+store16 scoreMg r2
 inc2 r0
 load16 r2 r0 ; eg
-mov r5 scoreEg
-load16 r5 r5
+load16 r5 scoreEg
 add r2 r2 r5
 mov r5 scoreEg
 store16 r5 r2
@@ -90,15 +78,12 @@ pop16 r3
 ret
 label pieceOnOffSub
 load16 r2 r0 ; mg
-mov r5 scoreMg
-load16 r5 r5
+load16 r5 scoreMg
 sub r2 r5 r2
-mov r5 scoreMg
-store16 r5 r2
+store16 scoreMg r2
 inc2 r0
 load16 r2 r0 ; eg
-mov r5 scoreEg
-load16 r5 r5
+load16 r5 scoreEg
 sub r2 r5 r2
 mov r5 scoreEg
 store16 r5 r2
@@ -122,17 +107,13 @@ label pawnToggle
 push16 r2
 push16 r3
 mov r2 r1
-mov r5 4
-shr r2 r2 r5
-mov r5 7
-and r2 r2 r5 ; rank
-mov r5 8
-and r5 r0 r5 ; colour*8
+shr r2 r2 4
+and r2 r2 7; rank
+and r5 r0 8; colour*8
 or r2 r2 r5
 mov r5 pm0 ; pawnMasks (struct.s)
 add r2 r2 r5
-mov r5 7
-and r5 r1 r5 ; file
+and r5 r1 7; file
 mov r3 1
 shl r3 r3 r5
 load8 r5 r2
@@ -144,8 +125,7 @@ ret
 
 ; pawnToggleIf(r0=piece, r1=square pointer) - pawnToggle if the piece is a pawn. Preserves r0-r4.
 label pawnToggleIf
-mov r5 7
-and r5 r0 r5
+and r5 r0 7
 dec4 r5
 cmp r5 r5 r5
 skipneqz r5
@@ -154,25 +134,21 @@ ret
 
 ; phaseAdd(r0=piece) / phaseSub(r0=piece) - phase+=/-= the piece's phase weight. Only use r0 and r5.
 label phaseAdd
-mov r5 7
-and r0 r0 r5
+and r0 r0 7
 mov r5 phaseTable
 add r0 r0 r5
 load8 r0 r0
-mov r5 phase
-load8 r5 r5
+load8 r5 phase
 add r0 r5 r0
 mov r5 phase
 store8 r5 r0
 ret
 label phaseSub
-mov r5 7
-and r0 r0 r5
+and r0 r0 7
 mov r5 phaseTable
 add r0 r0 r5
 load8 r0 r0
-mov r5 phase
-load8 r5 r5
+load8 r5 phase
 sub r0 r5 r0
 mov r5 phase
 store8 r5 r0
@@ -212,24 +188,18 @@ store16 r1 r0
 mov r1 structDirty
 mov r5 0
 store8 r1 r5
-mov r5 119
-and r1 r0 r5
+and r1 r0 119
 mov r5 BoardBase
 or r1 r1 r5 ; r1=to
-mov r5 8
-shr r2 r0 r5
-mov r5 119
-and r2 r2 r5
+shr r2 r0 8
+and r2 r2 119
 mov r5 BoardBase
 or r2 r2 r5 ; r2=from
-mov r5 mkTo
-store16 r5 r1
+store16 mkTo r1
 load8 r3 r2 ; r3=piece
-mov r5 mkPiece
-store8 r5 r3
+store8 mkPiece r3
 load8 r4 r1 ; r4=captured byte (Empty if none)
-mov r5 mkUndo
-store16 r5 r4
+store16 mkUndo r4
 mov r5 epSq
 mov r0 0
 store16 r5 r0
@@ -244,18 +214,15 @@ add r0 r2 r5
 mov r5 BoardBase
 sub r0 r0 r5
 load8 r0 r0
-mov r5 castle
-load8 r5 r5
+load8 r5 castle
 and r0 r0 r5
-mov r5 castle
-store8 r5 r0
+store8 castle r0
 mov r5 castleMaskTable
 add r0 r1 r5
 mov r5 BoardBase
 sub r0 r0 r5
 load8 r0 r0
-mov r5 castle
-load8 r5 r5
+load8 r5 castle
 and r0 r0 r5
 mov r5 castle
 store8 r5 r0
@@ -280,18 +247,15 @@ skip5 r3
 mov r2 bList
 call listMoveSq
 ; special moves (bit 3 set): which kind?
-mov r0 mkMove
-load16 r0 r0
+load16 r0 mkMove
 skip3 r0
 jmp makeMoveFinish
 mov r5 FlagKindMask
 and r0 r0 r5
-mov r5 FlagDouble
-cmp r5 r0 r5
+cmp r5 r0 FlagDouble
 skipneq r5
 jmp makeMoveDouble
-mov r5 FlagEp
-cmp r5 r0 r5
+cmp r5 r0 FlagEp
 skipneq r5
 jmp makeMoveEp
 mov r5 FlagCastle
@@ -312,16 +276,12 @@ mov r5 34952 ; 0x8888
 cmp r5 r0 r5
 skipneq r5
 mov r3 5
-mov r0 mkPiece
-load8 r0 r0
-mov r5 56
-and r0 r0 r5
+load8 r0 mkPiece
+and r0 r0 56
 or r3 r3 r0 ; r3=new piece (the type with the pawn's colour bits)
-mov r1 mkTo
-load16 r1 r1
+load16 r1 mkTo
 store8 r1 r3
-mov r0 mkPiece
-load8 r0 r0
+load8 r0 mkPiece
 call pieceOff
 mov r0 r3
 call pieceOn
@@ -330,8 +290,7 @@ call phaseAdd
 jmp makeMoveFinish
 label makeMoveDouble
 ; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
-mov r0 mkTo
-load16 r0 r0
+load16 r0 mkTo
 mov r1 16
 xor r0 r0 r1
 mov r1 epSq
@@ -339,10 +298,8 @@ store16 r1 r0
 jmp makeMoveFinish
 label makeMoveEp
 ; the captured pawn is behind the to square (below it for white, above it for black)
-mov r1 mkTo
-load16 r1 r1
-mov r0 mkPiece
-load8 r0 r0
+load16 r1 mkTo
+load8 r0 mkPiece
 skip5 r0
 inc32 r1
 dec16 r1
@@ -356,10 +313,8 @@ mov r1 Empty
 or r0 r0 r1
 mov r1 mkUndo
 store16 r1 r0
-mov r1 mkTo
-load16 r1 r1
-mov r0 mkPiece
-load8 r0 r0
+load16 r1 mkTo
+load8 r0 mkPiece
 skip5 r0
 inc32 r1
 dec16 r1
@@ -368,8 +323,7 @@ store8 r1 r0
 jmp makeMoveFinish
 label makeMoveCastle
 ; the king has moved: now the rook, on the board, in its list and in the score and key
-mov r0 mkTo
-load16 r0 r0
+load16 r0 mkTo
 call castleRookSquares ; r0=rook from, r1=rook to
 load8 r3 r0 ; rook
 mov r2 r0
@@ -400,13 +354,11 @@ mov r2 HashSide
 xor r1 r1 r2
 store16 r0 r1
 ; a pawn or king moved, or a pawn was captured or promoted: update the structure score
-mov r0 structDirty
-load8 r0 r0
+load8 r0 structDirty
 cmp r0 r0 r0
 skipeqz r0
 call structUpdate
-mov r0 mkUndo
-load16 r0 r0
+load16 r0 mkUndo
 ret
 ; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
 ; record its list index in the undo information
@@ -444,14 +396,11 @@ load8 r3 r2
 mov r4 1
 xor r3 r3 r4
 store8 r2 r3
-mov r5 119
-and r1 r0 r5
+and r1 r0 119
 mov r5 BoardBase
 or r1 r1 r5 ; r1=to
-mov r5 8
-shr r2 r0 r5
-mov r5 119
-and r2 r2 r5
+shr r2 r0 8
+and r2 r2 119
 mov r5 BoardBase
 or r2 r2 r5 ; r2=from
 load8 r3 r1 ; r3=piece
@@ -467,8 +416,7 @@ and r5 r0 r5
 cmp r5 r5 r5
 skipneqz r5
 jmp unmakeMoveNotPromo
-mov r5 56
-and r3 r3 r5
+and r3 r3 56
 mov r5 4
 or r3 r3 r5
 label unmakeMoveNotPromo
@@ -478,8 +426,7 @@ mov r0 r3
 mov r1 r2
 call pawnToggleIf
 pop16 r1
-mov r5 mkPiece
-store8 r5 r3
+store8 mkPiece r3
 push16 r1
 mov r0 r1
 mov r1 r2
@@ -489,22 +436,19 @@ mov r2 bList
 call listMoveSq
 pop16 r1
 ; captured piece
-mov r0 mkUndo
-load16 r0 r0
+load16 r0 mkUndo
 store8 r1 r0
 skip6 r0
 call pawnToggleIf ; a captured pawn back (Empty has bit 6 set)
 skip6 r0
 jmp unmakeMoveCapture
 label unmakeMoveCaptureDone
-mov r0 mkMove
-load16 r0 r0
+load16 r0 mkMove
 skip3 r0
 ret
 mov r5 FlagKindMask
 and r0 r0 r5
-mov r5 FlagEp
-cmp r5 r0 r5
+cmp r5 r0 FlagEp
 skipneq r5
 jmp unmakeMoveEp
 mov r5 FlagCastle
@@ -527,8 +471,7 @@ mov r2 bList
 jmp listMoveSq
 label unmakeMoveEp
 mov r0 r1
-mov r1 mkPiece
-load8 r1 r1
+load8 r1 mkPiece
 mov r2 BP
 skip5 r1
 mov r2 WP
@@ -541,8 +484,7 @@ mov r1 r0
 mov r0 r2
 call pawnToggle
 pop16 r0
-mov r1 mkUndo
-load16 r1 r1
+load16 r1 mkUndo
 mov r2 8
 shr r1 r1 r2
 jmp listRestore
@@ -560,26 +502,19 @@ jmp unmakeMoveCaptureDone
 ; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg, hashKey, structMg and structEg. Preserves r0, r2-r4.
 label stateSave
 pop16 r5 ; return address
-mov r1 castle
-load16 r1 r1 ; castle and phase
+load16 r1 castle; castle and phase
 push16 r1
-mov r1 epSq
-load16 r1 r1
+load16 r1 epSq
 push16 r1
-mov r1 scoreMg
-load16 r1 r1
+load16 r1 scoreMg
 push16 r1
-mov r1 scoreEg
-load16 r1 r1
+load16 r1 scoreEg
 push16 r1
-mov r1 hashKey
-load16 r1 r1
+load16 r1 hashKey
 push16 r1
-mov r1 structMg
-load16 r1 r1
+load16 r1 structMg
 push16 r1
-mov r1 structEg
-load16 r1 r1
+load16 r1 structEg
 push16 r1
 mov r7 r5
 

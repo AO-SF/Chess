@@ -89,8 +89,7 @@ store16 r0 r6
 label rootFilterLoop
 mov r0 rootCur
 load16 r1 r0
-mov r2 rootAlpha
-load16 r2 r2
+load16 r2 rootAlpha
 cmp r2 r1 r2
 skiplt r2
 jmp rootFilterDone
@@ -124,8 +123,7 @@ jmp rootFilterLoop
 label rootFilterDone
 mov r0 rootEnd
 load16 r6 r0
-mov r0 rootStart
-load16 r0 r0
+load16 r0 rootStart
 cmp r1 r0 r6
 skipneq r1
 jmp rootPrintBest ; no legal moves
@@ -142,8 +140,7 @@ mov r0 rootDepth
 load8 r1 r0
 inc r1
 store8 r0 r1
-mov r2 depthLimit
-load8 r2 r2
+load8 r2 depthLimit
 cmp r2 r1 r2
 skiple r2
 jmp rootPrintBest
@@ -155,15 +152,13 @@ store16 r1 r0
 mov r0 0
 mov r1 rootBestPtr
 store16 r1 r0
-mov r0 rootStart
-load16 r0 r0
+load16 r0 rootStart
 mov r1 rootCur
 store16 r1 r0
 label rootMoveLoop
 mov r0 rootCur
 load16 r1 r0
-mov r2 rootEnd
-load16 r2 r2
+load16 r2 rootEnd
 cmp r2 r1 r2
 skiplt r2
 jmp rootDepthDone
@@ -195,8 +190,7 @@ jmp rootFullWindow ; the first move (alpha still -Inf)
 mov r0 r1
 dec r0 ; null window
 label rootFullWindow
-mov r2 rootDepth
-load8 r2 r2
+load8 r2 rootDepth
 dec r2
 push16 r0
 call search
@@ -207,13 +201,11 @@ skipneq r2
 jmp rootSearched ; it was the full window
 mov r1 0
 sub r1 r1 r0 ; our score
-mov r2 rootAlpha
-load16 r2 r2
+load16 r2 rootAlpha
 cmps r2 r1 r2
 skipgt r2
 jmp rootSearched ; no better than alpha
-mov r2 stopFlag
-load8 r2 r2
+load8 r2 stopFlag
 cmp r2 r2 r2
 skipeqz r2
 jmp rootSearched
@@ -222,8 +214,7 @@ load16 r1 r0
 mov r0 0
 sub r1 r0 r1
 mov r0 NegInf
-mov r2 rootDepth
-load8 r2 r2
+load8 r2 rootDepth
 dec r2
 call search
 label rootSearched
@@ -241,8 +232,7 @@ call unmakeMove
 pop16 r3
 call stateRestore
 dec2 r6
-mov r0 stopFlag
-load8 r0 r0
+load8 r0 stopFlag
 cmp r0 r0 r0
 skipeqz r0
 jmp rootDepthDone
@@ -252,8 +242,7 @@ cmps r2 r3 r1
 skipgt r2
 jmp rootMoveLoop
 store16 r0 r3
-mov r0 rootCur
-load16 r0 r0
+load16 r0 rootCur
 dec2 r0
 mov r1 rootBestPtr
 store16 r1 r0
@@ -262,8 +251,7 @@ store16 r0 r3
 jmp rootMoveLoop
 label rootDepthDone
 ; a move that finished searching with the best score so far (even if stopped part way)
-mov r0 rootBestPtr
-load16 r0 r0
+load16 r0 rootBestPtr
 cmp r1 r0 r0
 skipneqz r1
 jmp rootPrintBest
@@ -271,20 +259,17 @@ load16 r1 r0
 mov r2 rootBestMove
 store16 r2 r1
 ; move it to the front, for the next iteration
-mov r2 rootStart
-load16 r2 r2
+load16 r2 rootStart
 load16 r3 r2
 store16 r2 r1
 store16 r0 r3
 call printInfo
-mov r0 stopFlag
-load8 r0 r0
+load8 r0 stopFlag
 cmp r0 r0 r0
 skipeqz r0
 jmp rootPrintBest
 ; stop on a mate score
-mov r0 rootBestScore
-load16 r0 r0
+load16 r0 rootBestScore
 mov r1 MateNear
 cmps r1 r0 r1
 skiple r1
@@ -303,8 +288,7 @@ skipneqz r0
 jmp rootDepthLoop
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
-mov r2 searchStart
-load16 r2 r2
+load16 r2 searchStart
 sub r0 r0 r2
 mov r2 1
 shr r1 r1 r2
@@ -317,8 +301,7 @@ load16 r6 r0
 ; info string ram N (bytes of RAM used at most, from 0x8000)
 mov r0 infoRamStr
 call puts0
-mov r0 ramMax
-load16 r0 r0
+load16 r0 ramMax
 mov r1 32768
 sub r0 r0 r1
 call putdec
@@ -326,8 +309,7 @@ mov r0 '\n'
 call putc0
 mov r0 bestMoveStr
 call puts0
-mov r0 rootBestMove
-load16 r0 r0
+load16 r0 rootBestMove
 cmp r1 r0 r0
 skipneqz r1
 jmp rootPrintNoMove
@@ -345,11 +327,9 @@ ret
 label printInfo
 mov r0 infoDepthStr
 call puts0
-mov r0 rootDepth
-load8 r0 r0
+load8 r0 rootDepth
 call putdec
-mov r0 rootBestScore
-load16 r0 r0
+load16 r0 rootBestScore
 mov r1 MateNear
 cmps r1 r0 r1
 skipgt r1
@@ -387,8 +367,7 @@ jmp printInfoScoreDone
 label printInfoCp
 mov r0 infoScoreCpStr
 call puts0
-mov r0 rootBestScore
-load16 r0 r0
+load16 r0 rootBestScore
 call putdecsigned
 label printInfoScoreDone
 mov r0 infoNodesStr
@@ -399,14 +378,12 @@ mov r0 infoTimeStr
 call puts0
 mov r0 SyscallIdTimeMonotonic16ms
 syscall
-mov r1 searchStart
-load16 r1 r1
+load16 r1 searchStart
 sub r0 r0 r1
 call putdec
 mov r0 infoPvStr
 call puts0
-mov r0 rootBestMove
-load16 r0 r0
+load16 r0 rootBestMove
 call printMove
 mov r0 '\n'
 call putc0

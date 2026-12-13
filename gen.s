@@ -15,8 +15,7 @@ label genCapsWPiece
 inc r4
 mov r2 33024
 or r2 r2 r5
-mov r1 129
-xor r1 r5 r1
+xor r1 r5 129
 mov r3 8
 shl r1 r1 r3
 load8 r5 r2
@@ -332,8 +331,7 @@ push16 r3
 label genCapsWRay28End
 jmp genCapsWLoop
 label genCapsWEnd
-mov r0 epSq
-load16 r0 r0
+load16 r0 epSq
 cmp r3 r0 r0
 skipneqz r3
 jmp genCapsWDone
@@ -344,10 +342,8 @@ load8 r3 r1
 cmp r3 r3 r2
 skipeq r3
 jmp genCapsWEp29
-mov r3 8
-shl r3 r1 r3
-mov r5 255
-and r5 r0 r5
+shl r3 r1 8
+and r5 r0 255
 or r3 r3 r5
 mov r5 136
 or r3 r3 r5
@@ -358,18 +354,15 @@ load8 r3 r1
 cmp r3 r3 r2
 skipeq r3
 jmp genCapsWEp30
-mov r3 8
-shl r3 r1 r3
-mov r5 255
-and r5 r0 r5
+shl r3 r1 8
+and r5 r0 255
 or r3 r3 r5
 mov r5 136
 or r3 r3 r5
 push16 r3
 label genCapsWEp30
 label genCapsWDone
-mov r5 genRet
-load16 r5 r5
+load16 r5 genRet
 mov r7 r5
 
 ; genQuietsW() - see the top of this file
@@ -387,8 +380,7 @@ label genQuietsWPiece
 inc r4
 mov r2 33024
 or r2 r2 r5
-mov r1 129
-xor r1 r5 r1
+xor r1 r5 129
 mov r3 8
 shl r1 r1 r3
 load8 r5 r2
@@ -628,13 +620,11 @@ jmp genQuietsWRay54
 label genQuietsWRay54End
 jmp genQuietsWLoop
 label genQuietsWEnd
-mov r0 inCheck
-load8 r0 r0
+load8 r0 inCheck
 cmp r0 r0 r0
 skipeqz r0
 jmp genQuietsWDone
-mov r4 castle
-load8 r4 r4
+load8 r4 castle
 skip0 r4
 jmp genQuietsWCastleQ
 mov r0 33029
@@ -677,8 +667,7 @@ jmp genQuietsWDone
 mov r3 33802
 push16 r3
 label genQuietsWDone
-mov r5 genRet
-load16 r5 r5
+load16 r5 genRet
 mov r7 r5
 
 ; attackedByW(r0=square pointer) - see the top of this file
@@ -900,8 +889,7 @@ label genCapsBPiece
 inc r4
 mov r2 33024
 or r2 r2 r5
-mov r1 129
-xor r1 r5 r1
+xor r1 r5 129
 mov r3 8
 shl r1 r1 r3
 load8 r5 r2
@@ -1217,8 +1205,7 @@ push16 r3
 label genCapsBRay90End
 jmp genCapsBLoop
 label genCapsBEnd
-mov r0 epSq
-load16 r0 r0
+load16 r0 epSq
 cmp r3 r0 r0
 skipneqz r3
 jmp genCapsBDone
@@ -1229,10 +1216,8 @@ load8 r3 r1
 cmp r3 r3 r2
 skipeq r3
 jmp genCapsBEp91
-mov r3 8
-shl r3 r1 r3
-mov r5 255
-and r5 r0 r5
+shl r3 r1 8
+and r5 r0 255
 or r3 r3 r5
 mov r5 136
 or r3 r3 r5
@@ -1243,18 +1228,15 @@ load8 r3 r1
 cmp r3 r3 r2
 skipeq r3
 jmp genCapsBEp92
-mov r3 8
-shl r3 r1 r3
-mov r5 255
-and r5 r0 r5
+shl r3 r1 8
+and r5 r0 255
 or r3 r3 r5
 mov r5 136
 or r3 r3 r5
 push16 r3
 label genCapsBEp92
 label genCapsBDone
-mov r5 genRet
-load16 r5 r5
+load16 r5 genRet
 mov r7 r5
 
 ; genQuietsB() - see the top of this file
@@ -1272,8 +1254,7 @@ label genQuietsBPiece
 inc r4
 mov r2 33024
 or r2 r2 r5
-mov r1 129
-xor r1 r5 r1
+xor r1 r5 129
 mov r3 8
 shl r1 r1 r3
 load8 r5 r2
@@ -1513,13 +1494,11 @@ jmp genQuietsBRay116
 label genQuietsBRay116End
 jmp genQuietsBLoop
 label genQuietsBEnd
-mov r0 inCheck
-load8 r0 r0
+load8 r0 inCheck
 cmp r0 r0 r0
 skipeqz r0
 jmp genQuietsBDone
-mov r4 castle
-load8 r4 r4
+load8 r4 castle
 skip2 r4
 jmp genQuietsBCastleQ
 mov r0 33141
@@ -1562,8 +1541,7 @@ jmp genQuietsBDone
 mov r3 62586
 push16 r3
 label genQuietsBDone
-mov r5 genRet
-load16 r5 r5
+load16 r5 genRet
 mov r7 r5
 
 ; attackedByB(r0=square pointer) - see the top of this file

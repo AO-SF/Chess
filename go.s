@@ -175,8 +175,7 @@ jmp goParseLoop
 
 ; goIsOurs(r2=colour) - returns r1=1 if colour is the side to move (preserves r0)
 label goIsOurs
-mov r1 stm
-load8 r1 r1
+load8 r1 stm
 cmp r1 r1 r2
 skipeq r1
 jmp goIsOursNo
@@ -200,8 +199,7 @@ label goNumberLoop
 load8 r1 r0
 mov r2 '0'
 sub r1 r1 r2
-mov r2 10
-cmp r2 r1 r2
+cmp r2 r1 10
 skiplt r2
 jmp goNumberEnd
 inc r0
@@ -230,8 +228,7 @@ ret
 
 label goParseDone
 ; time limit
-mov r0 goMoveTime
-load16 r0 r0
+load16 r0 goMoveTime
 cmp r1 r0 r0
 skipneqz r1
 jmp goNoMoveTime
@@ -248,8 +245,7 @@ cmp r1 r1 r1
 skipneqz r1
 jmp goNoClock
 ; budget=time/movestogo (default 25)+inc*3/4, at most half the time left and 60 s
-mov r0 goTime
-load16 r0 r0
+load16 r0 goTime
 push16 r0 ; time is over 65.5 s if non-zero
 mov r0 goTime
 inc2 r0
@@ -257,8 +253,7 @@ load16 r0 r0
 mov r1 1
 shr r0 r0 r1
 push16 r0 ; half the low word
-mov r1 goMovesToGo
-load16 r1 r1
+load16 r1 goMovesToGo
 cmp r2 r1 r1
 skipneqz r2
 mov r1 25
@@ -271,10 +266,8 @@ load16 r0 r0
 cmp r1 r1 r1
 skipeqz r1
 mov r0 65535
-mov r1 goInc
-load16 r1 r1
-mov r2 2
-shr r2 r1 r2
+load16 r1 goInc
+shr r2 r1 2
 sub r1 r1 r2
 add r0 r0 r1
 cmp r2 r0 r1

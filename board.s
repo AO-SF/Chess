@@ -51,13 +51,11 @@ label boardSetupPass
 mov r0 BoardBase
 label boardSetupLoop
 load8 r1 r0
-mov r2 48 ; white or black piece bit (holes and empty squares have neither)
-and r2 r1 r2
+and r2 r1 48 ; white or black piece bit (holes and empty squares have neither)
 cmp r2 r2 r2
 skipneqz r2
 jmp boardSetupNext
-mov r2 7
-and r2 r1 r2
+and r2 r1 7
 mov r3 6
 cmp r2 r2 r3 ; king?
 mov r3 0
@@ -116,8 +114,7 @@ skipeqz r3
 jmp boardSetupMasks
 mov r0 phase
 store8 r0 r1
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 mov r1 0
 cmp r0 r0 r0
 skipeqz r0
@@ -127,8 +124,7 @@ store16 r0 r1
 mov r1 BoardBase
 label boardSetupScoreLoop
 load8 r2 r1
-mov r0 48
-and r0 r2 r0
+and r0 r2 48
 cmp r0 r0 r0
 skipneqz r0
 jmp boardSetupScoreNext
@@ -220,53 +216,45 @@ ret
 
 ; sideInCheck() - returns r0=1 if the side to move's king is attacked
 label sideInCheck
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 cmp r0 r0 r0
 skipeqz r0
 jmp sideInCheckBlack
-mov r0 wList
-load8 r0 r0
+load8 r0 wList
 mov r1 BoardBase
 or r0 r0 r1
 jmp attackedByB
 label sideInCheckBlack
-mov r0 bList
-load8 r0 r0
+load8 r0 bList
 mov r1 BoardBase
 or r0 r0 r1
 jmp attackedByW
 
 ; moverInCheck() - after makeMove: returns r0=1 if the side that moved left its king attacked (illegal)
 label moverInCheck
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 cmp r0 r0 r0
 skipeqz r0
 jmp moverInCheckWhite
-mov r0 bList
-load8 r0 r0
+load8 r0 bList
 mov r1 BoardBase
 or r0 r0 r1
 jmp attackedByW
 label moverInCheckWhite
-mov r0 wList
-load8 r0 r0
+load8 r0 wList
 mov r1 BoardBase
 or r0 r0 r1
 jmp attackedByB
 
 ; genCaps()/genQuiets() - generate for the side to move (pushing moves onto the stack, see gen.s)
 label genCaps
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 cmp r0 r0 r0
 skipeqz r0
 jmp genCapsB
 jmp genCapsW
 label genQuiets
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 cmp r0 r0 r0
 skipeqz r0
 jmp genQuietsB

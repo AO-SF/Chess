@@ -39,8 +39,7 @@ store16 r0 r6
 label perftRootLoop
 mov r0 perftCur
 load16 r2 r0
-mov r1 perftEnd
-load16 r1 r1
+load16 r1 perftEnd
 cmp r1 r2 r1
 skiplt r1
 jmp perftRootDone
@@ -62,8 +61,7 @@ mov r1 0
 store16 r0 r1
 inc2 r0
 store16 r0 r1
-mov r0 perftDepth
-load16 r0 r0
+load16 r0 perftDepth
 dec r0
 cmp r1 r0 r0
 skipeqz r1
@@ -99,8 +97,7 @@ mov r4 1 ; carry
 dec2 r0
 load16 r1 r0
 add r1 r1 r4
-mov r2 nodes
-load16 r2 r2
+load16 r2 nodes
 add r1 r1 r2
 store16 r0 r1
 label perftRootUndo

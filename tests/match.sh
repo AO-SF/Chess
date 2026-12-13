@@ -16,7 +16,9 @@ BOOK="${BOOK:-/home/dan/Documents/Programming/ronitron/testing/8moves_v3.pgn}"
 # through the bridge, which keeps the position commands short enough for the engine's line buffer
 PY="${PY:-/tmp/claude-1000/s/663736107760/scratchpad/venv/bin/python}"
 BRIDGE=$(realpath tools/bridge.py)
-"$FASTCHESS" -engine cmd="$PY" args="$BRIDGE --emu --engine $A" name=A -engine cmd="$PY" args="$BRIDGE --emu --engine $B" name=B \
-	-each tc=inf nodes="$NODES" -rounds $((GAMES / 2)) -games 2 -repeat -concurrency "$CONC" \
+# NODES_B gives B a different node limit (e.g. to make up for A being slower per node)
+"$FASTCHESS" -engine cmd="$PY" args="$BRIDGE --emu --engine $A" name=A nodes="$NODES" \
+	-engine cmd="$PY" args="$BRIDGE --emu --engine $B" name=B nodes="${NODES_B:-$NODES}" \
+	-each tc=inf -rounds $((GAMES / 2)) -games 2 -repeat -concurrency "$CONC" \
 	-openings file="$BOOK" format=pgn order=random -recover -ratinginterval 50 \
 	-pgnout file="${PGN:-/dev/null}" "$@"

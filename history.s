@@ -9,12 +9,10 @@ ab histCount 1
 ; (same side to move): first up the frames of this search, then, past the root, in the game history from the
 ; position command. Any repeat counts as a draw. Uses ply (this node's).
 label repetition
-mov r2 ply
-load8 r2 r2
+load8 r2 ply
 label repetitionFrames
 dec2 r2
-mov r3 0
-cmps r3 r2 r3
+cmps r3 r2 0
 skipgt r3
 jmp repetitionHist
 load16 r4 r4 ; 2 plies back
@@ -30,8 +28,7 @@ label repetitionHist
 mov r3 0
 sub r2 r3 r2 ; index into histKeys
 label repetitionHistLoop
-mov r3 histCount
-load8 r3 r3
+load8 r3 histCount
 cmp r3 r2 r3
 skiplt r3
 jmp repetitionNo
@@ -61,8 +58,7 @@ store8 r0 r1
 label histPush
 mov r0 histCount
 load8 r1 r0
-mov r2 HistMax
-cmp r2 r1 r2
+cmp r2 r1 HistMax
 skipge r2
 inc r1
 store8 r0 r1
@@ -83,7 +79,6 @@ store16 r2 r3
 dec2 r2
 jmp histPushLoop
 label histPushStore
-mov r0 hashKey
-load16 r0 r0
+load16 r0 hashKey
 store16 r2 r0
 ret

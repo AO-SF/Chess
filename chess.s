@@ -343,8 +343,7 @@ jmp commandLoop
 
 ; quit (also the end of input and ctrl+c): restore the echo if we turned it off
 label quit
-mov r0 echoOff
-load8 r0 r0
+load8 r0 echoOff
 cmp r0 r0 r0
 skipneqz r0
 jmp quitExit

@@ -10,6 +10,7 @@ db boardPhaseStr ' phase ',0
 db boardEvalStr ' eval ',0
 db boardCheckStr ' check ',0
 db boardKeyStr ' key ',0
+db boardStructStr ' struct ',0
 
 
 ; moveToStr(r0=move, r1=buf) - writes the move in UCI form (e.g. e2e4, e7e8q) and a terminator
@@ -50,14 +51,12 @@ store8 r1 r0
 ret
 ; moveToStrSq(r0=square in low byte (flags allowed), r1=buf) - writes e.g. "e2", returns r1 advanced
 label moveToStrSq
-mov r2 7
-and r2 r0 r2
+and r2 r0 7
 mov r3 'a'
 add r2 r2 r3
 store8 r1 r2
 inc r1
-mov r2 4
-shr r2 r0 r2
+shr r2 r0 4
 mov r3 7
 and r2 r2 r3
 mov r3 '1'
@@ -105,20 +104,16 @@ jmp moveFromStrFail
 inc2 r1
 load8 r1 r1
 mov r3 0
-mov r2 'q'
-cmp r2 r1 r2
+cmp r2 r1 'q'
 skipneq r2
 mov r3 2056
-mov r2 'r'
-cmp r2 r1 r2
+cmp r2 r1 'r'
 skipneq r2
 mov r3 2184
-mov r2 'b'
-cmp r2 r1 r2
+cmp r2 r1 'b'
 skipneq r2
 mov r3 34824
-mov r2 'n'
-cmp r2 r1 r2
+cmp r2 r1 'n'
 skipneq r2
 mov r3 34952
 mov r0 mfsTarget
@@ -144,8 +139,7 @@ load16 r2 r1
 inc2 r1
 mov r5 30583 ; 0x7777
 and r3 r2 r5
-mov r5 mfsTarget
-load16 r5 r5
+load16 r5 mfsTarget
 cmp r3 r3 r5
 skipeq r3
 jmp moveFromStrScan
@@ -156,8 +150,7 @@ skipeq r3
 jmp moveFromStrFound
 mov r5 34952
 and r3 r2 r5
-mov r5 mfsPromo
-load16 r5 r5
+load16 r5 mfsPromo
 cmp r3 r3 r5
 skipeq r3
 jmp moveFromStrScan
@@ -185,16 +178,14 @@ label strToSq
 load8 r1 r0
 mov r2 'a'
 sub r1 r1 r2
-mov r2 8
-cmp r2 r1 r2
+cmp r2 r1 8
 skiplt r2
 jmp strToSqBad
 inc r0
 load8 r2 r0
 mov r3 '1'
 sub r2 r2 r3
-mov r3 8
-cmp r3 r2 r3
+cmp r3 r2 8
 skiplt r3
 jmp strToSqBad
 mov r3 4
@@ -244,36 +235,38 @@ skiplt r0
 jmp boardPrintLoop
 mov r0 boardStmStr
 call puts0
-mov r0 stm
-load8 r0 r0
+load8 r0 stm
 call putdec
 mov r0 boardCastleStr
 call puts0
-mov r0 castle
-load8 r0 r0
+load8 r0 castle
 call putdec
 mov r0 boardEpStr
 call puts0
-mov r0 epSq
-load16 r0 r0
+load16 r0 epSq
 mov r1 255
 and r0 r0 r1
 call putdec
 mov r0 boardScoreStr
 call puts0
-mov r0 scoreMg
-load16 r0 r0
+load16 r0 scoreMg
 call putdecsigned
 mov r0 boardEgStr
 call puts0
-mov r0 scoreEg
-load16 r0 r0
+load16 r0 scoreEg
 call putdecsigned
 mov r0 boardPhaseStr
 call puts0
-mov r0 phase
-load8 r0 r0
+load8 r0 phase
 call putdec
+mov r0 boardStructStr
+call puts0
+load16 r0 structMg
+call putdecsigned
+mov r0 32
+call putc0
+load16 r0 structEg
+call putdecsigned
 mov r0 boardEvalStr
 call puts0
 call evaluate
@@ -284,8 +277,7 @@ call sideInCheck
 call putdec
 mov r0 boardKeyStr
 call puts0
-mov r0 hashKey
-load16 r0 r0
+load16 r0 hashKey
 call putdec
 mov r0 '\n'
 call putc0

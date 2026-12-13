@@ -67,8 +67,7 @@ load8 r1 r0
 cmp r2 r1 r1
 skipneqz r2
 jmp readLineTrimEnd
-mov r2 10
-cmp r2 r1 r2
+cmp r2 r1 10
 skipneq r2
 mov r3 1
 skipeq r2
@@ -77,8 +76,7 @@ cmp r2 r4 r4
 skipneqz r2
 mov r4 r0
 label readLineTrimNotLf
-mov r2 13
-cmp r2 r1 r2
+cmp r2 r1 13
 skipeq r2
 jmp readLineTrimNext
 cmp r2 r4 r4
@@ -105,8 +103,7 @@ mov r2 ' '
 cmp r2 r1 r2
 skipneq r2
 jmp skipSpacesNext
-mov r2 9
-cmp r2 r1 r2
+cmp r2 r1 9
 skipeq r2
 ret
 label skipSpacesNext

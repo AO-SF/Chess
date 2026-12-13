@@ -6,19 +6,14 @@
 label evaluate
 push16 r1
 push16 r2
-mov r0 scoreMg
-load16 r0 r0
-mov r1 scoreEg
-load16 r1 r1
+load16 r0 scoreMg
+load16 r1 scoreEg
 sub r0 r0 r1 ; d=mg-eg
-mov r2 phase
-load8 r2 r2
-mov r5 24
-cmp r5 r2 r5
+load8 r2 phase
+cmp r5 r2 24
 skiple r5
 mov r2 24
-mov r5 0
-cmps r5 r0 r5
+cmps r5 r0 0
 skipge r5
 jmp evaluateNegative
 mov r5 2730
@@ -44,8 +39,7 @@ sub r0 r1 r0
 label evaluateSide
 pop16 r2
 pop16 r1
-mov r5 stm
-load8 r5 r5
+load8 r5 stm
 cmp r5 r5 r5
 skipeqz r5
 jmp evaluateBlack

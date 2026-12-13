@@ -12,7 +12,10 @@ after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this sc
 `/usr/games/chess` and `/usr/games/chessbench`.
 
 `gen.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/gentables.py` or
-`tools/genbench.py` and rerun them (`python3 tools/gengen.py > gen.s` etc.). The evaluation's values come from
+`tools/genbench.py` and rerun them through the peephole optimiser (`python3 tools/gengen.py | python3
+tools/peephole.py - > gen.s`, the same for `genstruct.py > struct.s`; `python3 tools/gentables.py > tables.s`).
+`tools/peephole.py` turns a `mov` into a scratch register plus an ALU op, load or store into one ALU immediate
+or absolute load/store instruction, so the engine needs ArduinoOS c1ae016 or later (assembler and kernel). The evaluation's values come from
 `tools/evalweights.json` (see "Evaluation" below).
 
 build.sh also checks that the board landed at 0x8100: if a variable is added or removed, it says how much to
