@@ -3,8 +3,10 @@
 ;
 ; Each search/qsearch call has a frame on the stack (fp points at it), followed by its move list (generated
 ; onto the stack), then per move the saved state while the child is searched:
-;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check]
-;   per move: [move] [castle] [epSq] [score] [undo] ([child score])
+;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key]
+;   per move: [move] [castle] [epSq] [score] [hash key] [undo] ([child score])
+; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
+; histKeys for positions before the root) scores 0.
 ; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (in generated order), 2 = quiescence
 ; captures (no quiet stage follows).
 
@@ -18,7 +20,7 @@ const MaxDepth 40
 const TickInterval 64 ; check the time every this many nodes
 
 const FAlpha 2
-const FrameSize 20
+const FrameSize 22
 
 aw fp 1
 ab ply 1
@@ -37,6 +39,10 @@ aw rootAlpha 1
 aw rootBestScore 1
 aw rootBestPtr 1
 aw rootBestMove 1
+const HistMax 8
+aw histKeys HistMax ; keys of the game's positions, newest (the root) first
+ab histCount 1
+aw ramMax 1 ; highest stack pointer seen in the search
 aw goNum 2 ; 32 bit
 aw goTime 2 ; 32 bit: our clock
 aw goInc 1
@@ -58,6 +64,7 @@ db infoTimeStr ' time ',0
 db infoPvStr ' pv ',0
 db bestMoveStr 'bestmove ',0
 db noMoveStr '0000',0
+db infoRamStr 'info string ram ',0
 
 ; goCommand(r0=arguments)
 label goCommand
@@ -350,6 +357,8 @@ store8 r0 r1
 mov r0 rootBestMove
 mov r1 0
 store16 r0 r1
+mov r0 ramMax
+store16 r0 r6
 ; root moves: generate, then keep the legal ones
 call sideInCheck
 mov r1 inCheck
@@ -376,15 +385,7 @@ load16 r4 r1
 inc2 r1
 store16 r0 r1
 push16 r4
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
+call stateSave
 mov r0 r4
 call makeMove
 push16 r0
@@ -392,11 +393,11 @@ call moverInCheck
 pop16 r1
 push16 r0
 mov r0 r6
-dec10 r0
+dec12 r0
 load16 r0 r0
 call unmakeMove
 pop16 r2 ; in check
-call perftRestore
+call stateRestore
 pop16 r0 ; move
 cmp r2 r2 r2
 skipeqz r2
@@ -456,15 +457,7 @@ load16 r4 r1
 inc2 r1
 store16 r0 r1
 push16 r4
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
+call stateSave
 mov r0 r4
 call makeMove
 push16 r0
@@ -489,11 +482,11 @@ store8 r1 r2
 pop16 r1 ; undo
 push16 r0 ; score
 mov r0 r6
-dec10 r0
+dec12 r0
 load16 r0 r0
 call unmakeMove
 pop16 r3
-call perftRestore
+call stateRestore
 dec2 r6
 mov r0 stopFlag
 load8 r0 r0
@@ -568,6 +561,16 @@ jmp rootDepthLoop
 label rootPrintBest
 mov r0 rootStart
 load16 r6 r0
+; info string ram N (bytes of RAM used at most, from 0x8000)
+mov r0 infoRamStr
+call puts0
+mov r0 ramMax
+load16 r0 r0
+mov r1 32768
+sub r0 r0 r1
+call putdec
+mov r0 '\n'
+call putc0
 mov r0 bestMoveStr
 call puts0
 mov r0 rootBestMove
@@ -673,6 +676,12 @@ ret
 label nodeTick
 push16 r0
 push16 r1
+; stack high water mark (RAM use)
+mov r0 ramMax
+load16 r1 r0
+cmp r1 r6 r1
+skiple r1
+store16 r0 r6
 call nodesInc
 mov r0 tickCount
 load8 r1 r0
@@ -798,6 +807,9 @@ mov r3 2
 push16 r3 ; stage
 mov r3 0
 push16 r3 ; in check
+mov r3 hashKey
+load16 r3 r3
+push16 r3 ; hash key
 mov r4 fp
 load16 r4 r4
 mov r5 r4
@@ -837,6 +849,48 @@ push16 r3 ; end
 push16 r3 ; stage
 call sideInCheck
 push16 r0 ; in check
+mov r1 hashKey
+load16 r1 r1
+push16 r1 ; hash key
+; repetition?
+mov r4 fp
+load16 r4 r4
+mov r2 ply
+load8 r2 r2
+label searchRepFrames
+dec2 r2
+mov r3 0
+cmps r3 r2 r3
+skipgt r3
+jmp searchRepHist
+load16 r4 r4
+load16 r4 r4
+mov r5 r4
+inc20 r5
+load16 r5 r5
+cmp r5 r5 r1
+skipneq r5
+jmp searchReturnZero
+jmp searchRepFrames
+label searchRepHist
+mov r3 0
+sub r2 r3 r2 ; index into histKeys
+label searchRepHistLoop
+mov r3 histCount
+load8 r3 r3
+cmp r3 r2 r3
+skiplt r3
+jmp searchRepDone
+mov r3 histKeys
+add r3 r3 r2
+add r3 r3 r2
+load16 r3 r3
+cmp r3 r3 r1
+skipneq r3
+jmp searchReturnZero
+inc2 r2
+jmp searchRepHistLoop
+label searchRepDone
 cmp r1 r0 r0
 skipneqz r1
 jmp searchNoExtension
@@ -885,15 +939,7 @@ load16 r0 r1
 inc2 r1
 store16 r5 r1
 push16 r0
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
+call stateSave
 call makeMove
 push16 r0
 call moverInCheck
@@ -933,7 +979,7 @@ sub r0 r3 r0
 push16 r0
 ; take back: [move] [castle] [epSq] [score] [undo] [child score]
 mov r0 r6
-dec12 r0
+dec14 r0
 load16 r0 r0
 mov r1 r6
 dec4 r1
@@ -941,7 +987,7 @@ load16 r1 r1
 call unmakeMove
 pop16 r3 ; score
 dec2 r6 ; undo
-call perftRestore
+call stateRestore
 dec2 r6 ; move
 mov r5 stopFlag
 load8 r5 r5
@@ -976,10 +1022,10 @@ jmp searchReturn
 label searchIllegal
 pop16 r1
 mov r0 r6
-dec8 r0
+dec10 r0
 load16 r0 r0
 call unmakeMove
-call perftRestore
+call stateRestore
 dec2 r6
 jmp searchNext
 label searchStageEnd
@@ -999,7 +1045,7 @@ load16 r0 r5
 mov r1 inCheck
 store8 r1 r0
 mov r6 r4
-inc20 r6
+inc22 r6
 mov r5 r4
 inc12 r5
 store16 r5 r6
@@ -1041,4 +1087,41 @@ load16 r4 r5
 load16 r3 r4
 store16 r5 r3
 mov r6 r4
+ret
+
+; histReset() - the game history is just the current position
+label histReset
+mov r0 histCount
+mov r1 0
+store8 r0 r1
+; fall through
+; histPush() - adds the current position (hashKey) to the front of histKeys
+label histPush
+mov r0 histCount
+load8 r1 r0
+mov r2 HistMax
+cmp r2 r1 r2
+skipge r2
+inc r1
+store8 r0 r1
+; shift up: histKeys[i]=histKeys[i-1] for i=count-1..1
+mov r2 histKeys
+add r2 r2 r1
+add r2 r2 r1
+dec2 r2
+label histPushLoop
+mov r3 histKeys
+cmp r3 r2 r3
+skipgt r3
+jmp histPushStore
+mov r3 r2
+dec2 r3
+load16 r3 r3
+store16 r2 r3
+dec2 r2
+jmp histPushLoop
+label histPushStore
+mov r0 hashKey
+load16 r0 r0
+store16 r2 r0
 ret

@@ -143,6 +143,7 @@ store16 r0 r1
 call boardClear
 mov r0 startposFen
 call fenParse
+call histReset
 
 ; Command loop
 label commandLoop
@@ -277,6 +278,9 @@ skipneqz r1
 jmp commandDone
 call fenParse ; returns pointer after the FEN in r0
 label commandPositionMoves
+push16 r0
+call histReset
+pop16 r0
 call skipSpaces
 mov r1 wordMoves
 call matchWord
@@ -295,6 +299,7 @@ cmp r1 r0 r0
 skipneqz r1
 jmp commandPositionBadMove
 call makeMove
+call histPush
 pop16 r0
 inc4 r0
 label commandPositionSkipWord ; skip the rest of the move (a promotion letter)
@@ -335,9 +340,42 @@ mov r2 SyscallIoctlCmdTtyS0SetEcho
 syscall
 ret
 
-; readLine() - reads a line from stdin into lineBuf (without the newline/CR), returns length read in r0
-; (0 at end of input). Keeps a 32 bit offset so that stdin can be a file.
+; readLine() - reads a line from stdin into lineBuf (without the newline/CR), returns r0=length read (0 at the
+; end of input). A line too long for lineBuf is discarded (read to its end) and returned as an empty line.
+db lineTooLongStr 'info string line too long\n',0
 label readLine
+call readLineRaw
+cmp r2 r0 r0
+skipneqz r2
+ret ; end of input
+cmp r2 r1 r1
+skipeqz r2
+ret ; whole line
+mov r2 LineBufSize
+dec r2
+cmp r2 r0 r2
+skipeq r2
+ret ; last line, without a newline
+label readLineDiscard
+call readLineRaw
+cmp r2 r0 r0
+skipneqz r2
+jmp readLineDiscarded
+cmp r2 r1 r1
+skipneqz r2
+jmp readLineDiscard
+label readLineDiscarded
+mov r0 lineTooLongStr
+call puts0
+mov r0 lineBuf
+mov r1 0
+store8 r0 r1
+mov r0 1
+ret
+
+; readLineRaw() - one readline syscall into lineBuf; returns r0=bytes read, r1=1 if they ended with a newline.
+; Trims the CR/LF. Keeps a 32 bit offset so that stdin can be a file.
+label readLineRaw
 mov r0 SyscallIdReadLine
 mov r1 FdStdin
 mov r2 readOffset
@@ -358,27 +396,44 @@ dec2 r1
 load16 r2 r1
 inc r2
 store16 r1 r2
-; trim trailing CR/LF
+; scan to the end (readline null-terminates): note any LF, and cut at the first CR/LF
 label readLineTrim
+mov r3 0 ; LF seen
+mov r4 0 ; first CR/LF
 mov r0 lineBuf
 label readLineTrimLoop
 load8 r1 r0
-mov r2 13
-cmp r2 r1 r2
-skipneq r2
+cmp r2 r1 r1
+skipneqz r2
 jmp readLineTrimEnd
 mov r2 10
 cmp r2 r1 r2
 skipneq r2
-jmp readLineTrimEnd
-cmp r2 r1 r1
+mov r3 1
+skipeq r2
+jmp readLineTrimNotLf
+cmp r2 r4 r4
 skipneqz r2
-jmp readLineTrimEnd
+mov r4 r0
+label readLineTrimNotLf
+mov r2 13
+cmp r2 r1 r2
+skipeq r2
+jmp readLineTrimNext
+cmp r2 r4 r4
+skipneqz r2
+mov r4 r0
+label readLineTrimNext
 inc r0
 jmp readLineTrimLoop
 label readLineTrimEnd
+cmp r2 r4 r4
+skipneqz r2
+jmp readLineRawDone
 mov r1 0
-store8 r0 r1
+store8 r4 r1
+label readLineRawDone
+mov r1 r3
 pop16 r0
 ret
 

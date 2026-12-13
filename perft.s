@@ -48,15 +48,7 @@ load16 r4 r2
 inc2 r2
 store16 r0 r2
 push16 r4 ; move
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
+call stateSave
 mov r0 r4
 call makeMove
 push16 r0 ; undo
@@ -82,7 +74,7 @@ label perftRootRecurse
 call perft
 label perftRootPrint
 mov r0 r6
-dec10 r0
+dec12 r0
 load16 r0 r0
 call printMove
 mov r0 perftSepStr
@@ -114,10 +106,10 @@ store16 r0 r1
 label perftRootUndo
 pop16 r1
 mov r0 r6
-dec8 r0
+dec10 r0
 load16 r0 r0
 call unmakeMove
-call perftRestore
+call stateRestore
 dec2 r6 ; move
 jmp perftRootLoop
 label perftRootDone
@@ -158,9 +150,29 @@ mov r0 '\n'
 call putc0
 ret
 
-; perftRestore() - pops score, epSq and castle (pushed as words, in that order) below the return address
-label perftRestore
+; stateSave() - pushes castle, epSq, score and hashKey (as words) for stateRestore. Preserves r0, r2-r4.
+label stateSave
 pop16 r5 ; return address
+mov r1 castle
+load8 r1 r1
+push16 r1
+mov r1 epSq
+load16 r1 r1
+push16 r1
+mov r1 score
+load16 r1 r1
+push16 r1
+mov r1 hashKey
+load16 r1 r1
+push16 r1
+mov r7 r5
+
+; stateRestore() - pops the state pushed by stateSave. Preserves r2-r4.
+label stateRestore
+pop16 r5 ; return address
+pop16 r0
+mov r1 hashKey
+store16 r1 r0
 pop16 r0
 mov r1 score
 store16 r1 r0
@@ -189,7 +201,7 @@ store16 r0 r1
 ret
 
 ; perft(r0=depth, at least 1) - adds the number of leaves at depth to nodes
-; Stack: [depth] [moves...] [list start] then per move [cursor] [end] [depth] [move] [castle] [epSq] [score] [undo]
+; Stack: [depth] [moves...] [list start] then per move [cursor] [end] [depth] [move] [castle] [epSq] [score] [hash] [undo]
 label perft
 push16 r0
 call sideInCheck
@@ -216,15 +228,7 @@ push16 r2
 push16 r3
 push16 r4
 push16 r0
-mov r1 castle
-load8 r1 r1
-push16 r1
-mov r1 epSq
-load16 r1 r1
-push16 r1
-mov r1 score
-load16 r1 r1
-push16 r1
+call stateSave
 call makeMove
 push16 r0
 call moverInCheck
@@ -232,7 +236,7 @@ cmp r0 r0 r0
 skipeqz r0
 jmp perftUndo
 mov r0 r6
-dec12 r0
+dec14 r0
 load16 r0 r0
 dec r0
 cmp r1 r0 r0
@@ -245,10 +249,10 @@ call perft
 label perftUndo
 pop16 r1
 mov r0 r6
-dec8 r0
+dec10 r0
 load16 r0 r0
 call unmakeMove
-call perftRestore
+call stateRestore
 dec2 r6 ; move
 pop16 r4
 pop16 r3

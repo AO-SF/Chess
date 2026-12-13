@@ -6,6 +6,7 @@ db boardCastleStr ' castle ',0
 db boardEpStr ' ep ',0
 db boardScoreStr ' score ',0
 db boardCheckStr ' check ',0
+db boardKeyStr ' key ',0
 
 ; boardClear() - empties the board, padding and piece lists
 label boardClear
@@ -251,10 +252,18 @@ skipneqz r1
 jmp boardSetupScore
 mov r4 0
 jmp boardSetupPass
-; score
+; score and hash key
 label boardSetupScore
 mov r0 score
 mov r1 0
+store16 r0 r1
+mov r0 stm
+load8 r0 r0
+mov r1 0
+cmp r0 r0 r0
+skipeqz r0
+mov r1 HashSide
+mov r0 hashKey
 store16 r0 r1
 mov r1 BoardBase
 label boardSetupScoreLoop
@@ -264,6 +273,8 @@ and r0 r2 r0
 cmp r0 r0 r0
 skipneqz r0
 jmp boardSetupScoreNext
+mov r0 r2
+call hashToggle
 mov r0 r2
 call matGet
 push16 r0
@@ -315,6 +326,29 @@ mov r5 score
 load16 r5 r5
 add r0 r0 r5
 mov r5 score
+store16 r5 r0
+ret
+
+; hashToggle(r0=piece, r1=square pointer) - hashKey^=key(piece, square). The keys are computed (an odd multiply
+; and an xorshift of piece and square, so distinct for each pair) rather than read from a table, as reading progmem
+; is slow on the hardware. Only uses r0 and r5.
+aw hashKey 1
+const HashSide 23387 ; toggled when the side to move changes
+label hashToggle
+mov r5 15
+and r0 r0 r5
+mov r5 8
+shl r0 r0 r5
+add r0 r0 r1
+mov r5 40503
+mul r0 r0 r5
+mov r5 7
+shr r5 r0 r5
+xor r0 r0 r5
+mov r5 hashKey
+load16 r5 r5
+xor r0 r0 r5
+mov r5 hashKey
 store16 r5 r0
 ret
 
@@ -459,6 +493,13 @@ and r0 r0 r5
 mov r5 castle
 store8 r5 r0
 label makeMoveCastleDone
+mov r0 r3
+call hashToggle
+push16 r1
+mov r1 r2
+mov r0 r3
+call hashToggle
+pop16 r1
 ; score+=pst(piece,to)-pst(piece,from)
 mov r0 r3
 call pstGet
@@ -524,6 +565,11 @@ or r3 r3 r0 ; r3=new piece
 mov r1 mkTo
 load16 r1 r1
 store8 r1 r3
+mov r0 r3
+call hashToggle
+mov r0 mkPiece
+load8 r0 r0
+call hashToggle
 ; score+=mat(new)-mat(pawn)+pst(new,to)-pst(pawn,to)
 mov r0 r3
 call matGet
@@ -563,8 +609,13 @@ skip5 r1
 inc32 r0
 dec16 r0
 push16 r0
+mov r1 r0
 load8 r0 r0
 push16 r0
+call hashToggle
+mov r0 r6
+dec2 r0
+load16 r0 r0
 call matGet
 mov r5 0
 sub r0 r5 r0
@@ -594,6 +645,18 @@ mov r0 mkTo
 load16 r0 r0
 call castleRookSquares
 load8 r3 r0 ; rook
+push16 r0
+push16 r1
+mov r1 r0
+mov r0 r3
+call hashToggle ; rook leaves its square
+mov r1 r6
+dec2 r1
+load16 r1 r1
+mov r0 r3
+call hashToggle ; and arrives
+pop16 r1
+pop16 r0
 store8 r1 r3
 mov r2 Empty
 store8 r0 r2
@@ -619,10 +682,17 @@ load8 r1 r0
 mov r2 1
 xor r1 r1 r2
 store8 r0 r1
+mov r0 hashKey
+load16 r1 r0
+mov r2 HashSide
+xor r1 r1 r2
+store16 r0 r1
 mov r0 mkUndo
 load16 r0 r0
 ret
 label makeMoveCapture
+mov r0 r4
+call hashToggle
 ; score-=mat(cap)+pst(cap,to)-128
 mov r0 r4
 call matGet
@@ -1068,6 +1138,11 @@ call putdecsigned
 mov r0 boardCheckStr
 call puts0
 call sideInCheck
+call putdec
+mov r0 boardKeyStr
+call puts0
+mov r0 hashKey
+load16 r0 r0
 call putdec
 mov r0 '\n'
 call putc0
