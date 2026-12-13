@@ -26,7 +26,7 @@ const RamDefault 1500
 const RamMin 1000
 const RamMax 1900
 const MaxDepth 40
-const TickInterval 64 ; check the time every this many nodes
+const TickInterval 4 ; check the time (and node limit) every this many nodes: on the board 4 nodes take ~0.2 s
 
 const FAlpha 2
 const FrameSize 24
@@ -56,6 +56,8 @@ aw killers 32 ; two killer moves (quiet moves that caused a beta cutoff) per ply
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
 const RfpMargin 150 ; reverse futility margin per ply of depth
 const FutilityMargin 250 ; depth 1: skip quiet moves when eval+this can't reach alpha
+const DeltaPerRank 100 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
+const DeltaMargin 200
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 
@@ -217,7 +219,42 @@ push16 r0
 mov r0 ply
 mov r1 1
 store8 r0 r1
-; score=-search(-Inf, -alpha, depth-1)
+; score=-search(-Inf, -alpha, depth-1), but after the first move first with a null window (-alpha-1, -alpha),
+; searching again with the full window only if the move beats alpha
+mov r0 rootAlpha
+load16 r1 r0
+mov r0 0
+sub r1 r0 r1
+mov r0 NegInf
+mov r2 Inf
+cmp r2 r1 r2
+skipneq r2
+jmp rootFullWindow ; the first move (alpha still -Inf)
+mov r0 r1
+dec r0 ; null window
+label rootFullWindow
+mov r2 rootDepth
+load8 r2 r2
+dec r2
+push16 r0
+call search
+pop16 r1
+mov r2 NegInf
+cmp r2 r1 r2
+skipneq r2
+jmp rootSearched ; it was the full window
+mov r1 0
+sub r1 r1 r0 ; our score
+mov r2 rootAlpha
+load16 r2 r2
+cmps r2 r1 r2
+skipgt r2
+jmp rootSearched ; no better than alpha
+mov r2 stopFlag
+load8 r2 r2
+cmp r2 r2 r2
+skipeqz r2
+jmp rootSearched
 mov r0 rootAlpha
 load16 r1 r0
 mov r0 0
@@ -227,6 +264,7 @@ mov r2 rootDepth
 load8 r2 r2
 dec r2
 call search
+label rootSearched
 mov r1 0
 sub r0 r1 r0
 mov r1 ply
@@ -921,6 +959,44 @@ load16 r1 r5
 load16 r0 r1
 inc2 r1
 store16 r5 r1
+; Delta pruning in qsearch: if even winning the victim (plus DeltaMargin) can't lift the eval to alpha, skip
+; the move, and the rest too, as they come in MVV order (but not promotions, which gain more)
+mov r5 r4
+inc16 r5
+load16 r2 r5 ; stage
+mov r3 2
+cmp r2 r2 r3
+skipeq r2
+jmp searchTakeMove
+mov r2 FlagPromo
+and r2 r0 r2
+mov r3 FlagPromo
+cmp r2 r2 r3
+skipneq r2
+jmp searchTakeMove
+mov r2 119
+and r2 r0 r2
+mov r3 BoardBase
+or r2 r2 r3
+load8 r2 r2 ; victim (Empty for en passant: counts as a pawn)
+mov r3 pieceRankTable
+add r2 r2 r3
+load8 r2 r2
+mov r3 DeltaPerRank
+mul r2 r2 r3
+mov r3 DeltaMargin
+add r2 r2 r3
+mov r5 r4
+inc22 r5
+load16 r3 r5 ; eval
+add r2 r2 r3
+mov r5 r4
+inc2 r5
+load16 r3 r5 ; alpha
+cmps r3 r2 r3
+skipgt r3
+jmp searchStageEnd ; eval+victim+margin<=alpha
+label searchTakeMove
 push16 r0
 call stateSave
 ; moves from qsearch nodes don't need the hash key kept up to date
