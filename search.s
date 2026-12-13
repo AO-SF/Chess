@@ -37,7 +37,7 @@ const NullMinPhase 3 ; no null move with less material than this (phase weights)
 const RfpMargin 150 ; reverse futility margin per ply of depth
 const FutilityMargin 250 ; depth 1: skip quiet moves when eval+this can't reach alpha
 const DeltaPerRank 100 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
-const DeltaMargin 200
+const DeltaMargin 50
 
 ; qsearch(r0=alpha, r1=beta) - returns r0=score: captures only, with the static evaluation as a lower bound
 ; ("stand pat"). It builds the same frame as search, with stage 2 (captures only), then shares search's move

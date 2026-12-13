@@ -125,6 +125,12 @@ at 120+1 and +58 +/- 28 at 600+5 (400 games). Starting iterations later loses ti
 budget (at most half the time left): +29 +/- 15 at 120+1 and +22 +/- 25 at 600+5. With go movetime there is no
 soft limit (no time to save).
 
+The pruning was re-tested the same way, each feature switched off in turn against the full engine (1000 games at
+120+1, normalised Elo of the version without it): delta pruning -62 +/- 22, reverse futility -17, futility -6,
+LMR -4, null move +6 (all but delta within noise: at the depths the board reaches they hardly matter). A delta
+margin of 50 instead of 200 is +27 +/- 15 (2000 games) at 120+1 and +9 +/- 28 (600 games) at 600+5; 100 was
++25 and -15, 25 and 300 worse.
+
 ## Speed
 
 On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
