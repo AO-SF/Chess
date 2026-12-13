@@ -4,7 +4,7 @@
 ; Each search/qsearch call has a frame on the stack (fp points at it), followed by its move list (generated
 ; onto the stack), then per move the saved state while the child is searched:
 ;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key]
-;   per move: [move] [castle] [epSq] [score] [hash key] [undo] ([child score])
+;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key] [undo] ([child score])
 ; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
 ; histKeys for positions before the root) scores 0.
 ; Stage 0 = captures (picked best first by MVV-LVA), 1 = quiet moves (in generated order), 2 = quiescence
@@ -118,7 +118,7 @@ call moverInCheck
 pop16 r1
 push16 r0
 mov r0 r6
-dec12 r0
+dec14 r0 ; the move, below the in check flag and the state
 load16 r0 r0
 call unmakeMove
 pop16 r2 ; in check
@@ -208,7 +208,7 @@ store8 r1 r2
 pop16 r1 ; undo
 push16 r0 ; score
 mov r0 r6
-dec12 r0
+dec14 r0 ; the move, below the score and the state
 load16 r0 r0
 call unmakeMove
 pop16 r3
@@ -385,10 +385,50 @@ mov r0 '\n'
 call putc0
 ret
 
-; evaluate() - returns r0=score from the side to move's point of view. Only uses r0 and r5.
+; evaluate() - returns r0=score from the side to move's point of view: the middle and end game scores blended
+; by the phase, eg+(mg-eg)*phase/24 (phase capped at 24). The product is done on the magnitude of mg-eg
+; (as mul and div are unsigned), capped at 2730 so that it fits in 16 bits. Preserves r1-r4.
 label evaluate
-mov r0 score
+push16 r1
+push16 r2
+mov r0 scoreMg
 load16 r0 r0
+mov r1 scoreEg
+load16 r1 r1
+sub r0 r0 r1 ; d=mg-eg
+mov r2 phase
+load8 r2 r2
+mov r5 24
+cmp r5 r2 r5
+skiple r5
+mov r2 24
+mov r5 0
+cmps r5 r0 r5
+skipge r5
+jmp evaluateNegative
+mov r5 2730
+cmp r5 r0 r5
+skiple r5
+mov r0 2730
+mul r0 r0 r2
+mov r5 24
+div r0 r0 r5
+add r0 r1 r0
+jmp evaluateSide
+label evaluateNegative
+mov r5 0
+sub r0 r5 r0
+mov r5 2730
+cmp r5 r0 r5
+skiple r5
+mov r0 2730
+mul r0 r0 r2
+mov r5 24
+div r0 r0 r5
+sub r0 r1 r0
+label evaluateSide
+pop16 r2
+pop16 r1
 mov r5 stm
 load8 r5 r5
 cmp r5 r5 r5
@@ -498,10 +538,8 @@ ret
 label qsearch
 call nodeTick
 push16 r0
-push16 r1
 call evaluate
 mov r2 r0
-pop16 r1
 pop16 r0
 cmps r3 r2 r1
 skiplt r3
@@ -722,9 +760,9 @@ store8 r5 r3
 mov r3 0
 sub r0 r3 r0
 push16 r0
-; take back: [move] [castle] [epSq] [score] [undo] [child score]
+; take back: [move] [state (5 words)] [undo] [child score]
 mov r0 r6
-dec14 r0
+dec16 r0
 load16 r0 r0
 mov r1 r6
 dec4 r1
@@ -767,7 +805,7 @@ jmp searchReturn
 label searchIllegal
 pop16 r1
 mov r0 r6
-dec10 r0
+dec12 r0
 load16 r0 r0
 call unmakeMove
 call stateRestore

@@ -35,9 +35,12 @@ for addr, name, path, lineNum in labels:
 		except OSError:
 			srcCache[path] = []
 	src = srcCache[path]
-	for prev in src[max(0, lineNum - 4):lineNum - 1]:
-		if prev.startswith('; ' + name + '(') or prev.startswith('; ' + name + ' '):
+	# walk up the comment block above the label (skipping variable/constant lines)
+	i = lineNum - 2
+	while i >= 0 and (src[i].startswith(';') or src[i].split(' ')[0] in ('aw', 'ab', 'const', 'db', 'dw')):
+		if src[i].startswith('; ' + name + '(') or src[i].startswith('; ' + name + ' '):
 			funcs.add(name)
+		i -= 1
 
 prof = os.path.join(tmp, 'profile')
 script = '\n'.join(args) + '\nquit\n'

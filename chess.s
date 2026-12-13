@@ -29,8 +29,8 @@
 ; double pawn push 0x0008, en passant 0x0088, castling 0x8008, promotion 0x0808 (queen), 0x0888 (rook),
 ; 0x8808 (bishop), 0x8888 (knight). 0 is never a valid move.
 ;
-; Scores are from white's point of view in 'score' (material + piece-square, updated incrementally by
-; makeMove), and from the side to move's point of view in the search.
+; Evaluation: tapered material + piece-square values, kept up to date incrementally by makeMove (see make.s)
+; from white's point of view. Scores in the search are from the side to move's point of view.
 ;
 ; Registers: r5 is clobbered by every 'call' (the assembler uses it for the address), so it only ever holds
 ; short-lived values. Functions say which registers they preserve; assume the others are clobbered.
@@ -85,25 +85,24 @@ const FlagCastle 32776
 const FlagPromo 2056
 const FlagKindMask 34952 ; 0x8888
 
-const LineBufSize 195
+const LineBufSize 197
 
 ; RAM. The order matters: everything up to padLow must total 0xDF bytes, so that board lands at 0x8100
 ; (checked at start up). lineBuf takes up the slack.
 ab stm 1 ; 0 white to move, 1 black
 ab castle 1 ; castling rights: 1 white king side, 2 white queen side, 4 black king side, 8 black queen side
+ab phase 1 ; game phase: the sum of the pieces' phase weights (stateSave saves it with castle as one word)
 aw epSq 1 ; en passant target square pointer, or 0
-aw score 1 ; white's point of view
+aw scoreMg 1 ; middle game score (material and piece-square values), white's point of view
+aw scoreEg 1 ; end game score (must follow scoreMg)
 ab inCheck 1 ; side to move is in check (set before generating quiet moves, for castling)
 aw genRet 1 ; return address of the running move generator
 aw mkMove 1 ; makeMove/unmakeMove temporaries
-aw mkFrom 1
 aw mkTo 1
 ab mkPiece 1
-ab mkCap 1
 aw nodes 2 ; 32 bit node/leaf count (big endian, as int32 library)
 aw readOffset 2 ; 32 bit offset into stdin, for when it is a file
 ab echoOff 1 ; we turned terminal echo off
-aw timeStart 1
 ab lineBuf LineBufSize
 ab padLow 33
 ab board 128

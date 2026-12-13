@@ -93,12 +93,16 @@ skipneqz r1
 jmp boardSetupScore
 mov r4 0
 jmp boardSetupPass
-; score (sum of material + piece-square values) and hash key (side to move, then every piece) from scratch,
-; just as makeMove updates them incrementally
+; evaluation terms and hash key from scratch: start from nothing (and the side to move in the key), then add
+; each piece as if it arrived on its square
 label boardSetupScore
-mov r0 score
 mov r1 0
+mov r0 scoreMg
 store16 r0 r1
+mov r0 scoreEg
+store16 r0 r1
+mov r0 phase
+store8 r0 r1
 mov r0 stm
 load8 r0 r0
 mov r1 0
@@ -116,20 +120,9 @@ cmp r0 r0 r0
 skipneqz r0
 jmp boardSetupScoreNext
 mov r0 r2
-call hashToggle
+call pieceOn
 mov r0 r2
-call matGet
-push16 r0
-mov r0 r2
-call pstGet
-pop16 r3
-add r0 r0 r3
-mov r3 128
-sub r0 r0 r3
-mov r3 score
-load16 r4 r3
-add r4 r4 r0
-store16 r3 r4
+call phaseAdd
 label boardSetupScoreNext
 inc r1
 mov r0 BoardEnd

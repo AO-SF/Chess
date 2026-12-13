@@ -1,41 +1,111 @@
-; make.s - making and taking back moves, with the incremental score and hash key
+; make.s - making and taking back moves, keeping the evaluation terms and the hash key up to date
+;
+; The evaluation is incremental. scoreMg and scoreEg hold the sums over all pieces of their middle game and
+; end game values (material and piece-square value together, from white's point of view), and phase holds
+; the sum of the pieces' phase weights (24 with all the pieces on the board; see evaluate in search.s).
+; makeMove updates them along with the hash key. Callers save and restore them, with the castling rights and
+; en passant square, around makeMove/unmakeMove (stateSave/stateRestore), so unmakeMove doesn't undo them.
+;
+; evalTable (tables.s): for each piece type 1-6 a 512 byte block holding, for each colour c (0 white, 1 black)
+; and 0x88 square, the pair of words [middle game][end game] at offset c*32+sq*4. Both colours fit in the
+; one block because squares never use bit 3, so their 4 byte entries never use bit 5 of the offset, which
+; is where black's go. Black's values are negated (white's point of view).
 
-; pstGet(r0=piece, r1=square pointer) - returns r0=biased piece-square value. Only uses r0 and r5.
-label pstGet
-mov r5 15
+; pieceOn(r0=piece, r1=square pointer) - adds the piece's values on the square to scoreMg/scoreEg and toggles
+; it in the hash key: for a piece arriving on a square. Preserves r1-r4.
+label pieceOn
+push16 r1
+push16 r2
+push16 r0
+call hashToggle
+pop16 r0
+call evalEntry
+load16 r1 r0 ; mg
+mov r2 scoreMg
+load16 r5 r2
+add r5 r5 r1
+store16 r2 r5
+inc2 r0
+load16 r1 r0 ; eg
+inc2 r2 ; scoreEg
+load16 r5 r2
+add r5 r5 r1
+store16 r2 r5
+pop16 r2
+pop16 r1
+ret
+
+; pieceOff(r0=piece, r1=square pointer) - the opposite of pieceOn: for a piece leaving a square. Preserves r1-r4.
+label pieceOff
+push16 r1
+push16 r2
+push16 r0
+call hashToggle
+pop16 r0
+call evalEntry
+load16 r1 r0 ; mg
+mov r2 scoreMg
+load16 r5 r2
+sub r5 r5 r1
+store16 r2 r5
+inc2 r0
+load16 r1 r0 ; eg
+inc2 r2 ; scoreEg
+load16 r5 r2
+sub r5 r5 r1
+store16 r2 r5
+pop16 r2
+pop16 r1
+ret
+
+; evalEntry(r0=piece, r1=square pointer) - returns r0=address of the piece's [mg][eg] entry in evalTable for
+; the square: evalTable+(type-1)*512+colour*32+sq*4. Clobbers r2 (and r5).
+label evalEntry
+mov r5 8
+and r2 r0 r5 ; colour*8
+mov r5 7
 and r0 r0 r5
 mov r5 7
-shl r0 r0 r5
-add r0 r0 r1
-mov r5 pstTable
+shl r0 r0 r5 ; type*128
+add r0 r0 r2
+add r0 r0 r1 ; +0x8100+sq
+mov r5 2
+shl r0 r0 r5 ; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
+mov r5 evalTable
 add r0 r0 r5
-mov r5 BoardBase
+mov r5 1536 ; type 1 is at the start of the table (512), and the wrapped 0x400 (1024)
 sub r0 r0 r5
-load8 r0 r0
 ret
 
-; matGet(r0=piece) - returns r0=material value (white's point of view). Only uses r0 and r5.
-label matGet
-mov r5 15
+; phaseAdd(r0=piece) / phaseSub(r0=piece) - phase+=/-= the piece's phase weight. Only use r0 and r5.
+label phaseAdd
+mov r5 7
 and r0 r0 r5
-add r0 r0 r0
-mov r5 matTable
+mov r5 phaseTable
 add r0 r0 r5
-load16 r0 r0
+load8 r0 r0
+mov r5 phase
+load8 r5 r5
+add r0 r5 r0
+mov r5 phase
+store8 r5 r0
 ret
-
-; scoreAdd(r0=value) - score+=value. Only uses r0 and r5.
-label scoreAdd
-mov r5 score
-load16 r5 r5
+label phaseSub
+mov r5 7
+and r0 r0 r5
+mov r5 phaseTable
 add r0 r0 r5
-mov r5 score
-store16 r5 r0
+load8 r0 r0
+mov r5 phase
+load8 r5 r5
+sub r0 r5 r0
+mov r5 phase
+store8 r5 r0
 ret
 
 ; hashToggle(r0=piece, r1=square pointer) - hashKey^=key(piece, square). The keys are computed (an odd multiply
-; and an xorshift of piece and square, so distinct for each pair) rather than read from a table, as reading progmem
-; is slow on the hardware. Only uses r0 and r5.
+; and an xorshift of piece and square, so distinct for each pair) rather than read from a table, to keep
+; progmem reads down. Only uses r0 and r5.
 aw hashKey 1
 const HashSide 23387 ; toggled when the side to move changes
 label hashToggle
@@ -69,8 +139,13 @@ dec2 r0
 inc r1
 ret
 
-; makeMove(r0=move) - makes the move, returns r0=undo information for unmakeMove: (index<<8)|captured byte.
-; Callers save and restore castle, epSq and score themselves.
+; makeMove(r0=move) - makes the move, returns r0=undo information for unmakeMove: (index<<8)|captured byte,
+; where index is the captured piece's old place in its list. Callers save and restore the state (stateSave).
+;
+; Every move: update the castling rights, move the piece's values and hash key from the from square to the
+; to square, remove any captured piece, and move the piece on the board and in its list. Then the special
+; moves: a double push sets the en passant square, en passant removes the pawn behind the to square,
+; castling moves the rook, and a promotion swaps the pawn for the new piece. Finally flip the side to move.
 aw mkUndo 1
 label makeMove
 mov r1 mkMove
@@ -87,18 +162,16 @@ mov r5 BoardBase
 or r2 r2 r5 ; r2=from
 mov r5 mkTo
 store16 r5 r1
-mov r5 mkFrom
-store16 r5 r2
 load8 r3 r2 ; r3=piece
 mov r5 mkPiece
 store8 r5 r3
-load8 r4 r1 ; r4=captured byte
+load8 r4 r1 ; r4=captured byte (Empty if none)
 mov r5 mkUndo
 store16 r5 r4
 mov r5 epSq
 mov r0 0
 store16 r5 r0
-; castling rights
+; castling rights: a move from or to a king or rook home square loses the rights that need it there
 mov r5 castle
 load8 r0 r5
 cmp r0 r0 r0
@@ -125,26 +198,14 @@ and r0 r0 r5
 mov r5 castle
 store8 r5 r0
 label makeMoveCastleDone
-mov r0 r3
-call hashToggle
-push16 r1
-mov r1 r2
-mov r0 r3
-call hashToggle
-pop16 r1
-; score+=pst(piece,to)-pst(piece,from)
-mov r0 r3
-call pstGet
-push16 r0
+; the piece leaves from and arrives on to
 mov r0 r3
 push16 r1
 mov r1 r2
-call pstGet
+call pieceOff
 pop16 r1
-pop16 r5
-sub r0 r5 r0
-call scoreAdd
-; capture?
+mov r0 r3
+call pieceOn
 skip6 r4
 jmp makeMoveCapture
 label makeMoveCaptureDone
@@ -156,7 +217,7 @@ mov r2 wList
 skip5 r3
 mov r2 bList
 call listMoveSq
-; special moves
+; special moves (bit 3 set): which kind?
 mov r0 mkMove
 load16 r0 r0
 skip3 r0
@@ -175,7 +236,7 @@ mov r5 FlagCastle
 cmp r5 r0 r5
 skipneq r5
 jmp makeMoveCastle
-; promotion: 0x0808 Q, 0x0888 R, 0x8808 B, 0x8888 N
+; promotion: 0x0808 Q, 0x0888 R, 0x8808 B, 0x8888 N. Swap the pawn now on the to square for the new piece.
 mov r3 3
 mov r5 2184 ; 0x0888
 cmp r5 r0 r5
@@ -193,34 +254,17 @@ mov r0 mkPiece
 load8 r0 r0
 mov r5 56
 and r0 r0 r5
-or r3 r3 r0 ; r3=new piece
+or r3 r3 r0 ; r3=new piece (the type with the pawn's colour bits)
 mov r1 mkTo
 load16 r1 r1
 store8 r1 r3
-mov r0 r3
-call hashToggle
 mov r0 mkPiece
 load8 r0 r0
-call hashToggle
-; score+=mat(new)-mat(pawn)+pst(new,to)-pst(pawn,to)
+call pieceOff
 mov r0 r3
-call matGet
-call scoreAdd
+call pieceOn
 mov r0 r3
-call pstGet
-call scoreAdd
-mov r0 mkPiece
-load8 r3 r0
-mov r0 r3
-call matGet
-mov r5 0
-sub r0 r5 r0
-call scoreAdd
-mov r0 r3
-call pstGet
-mov r5 0
-sub r0 r5 r0
-call scoreAdd
+call phaseAdd
 jmp makeMoveFinish
 label makeMoveDouble
 ; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
@@ -232,35 +276,17 @@ mov r1 epSq
 store16 r1 r0
 jmp makeMoveFinish
 label makeMoveEp
-; captured pawn is behind the to square
-mov r0 mkTo
-load16 r0 r0
-mov r1 mkPiece
-load8 r1 r1
-skip5 r1
-inc32 r0
-dec16 r0
-push16 r0
-mov r1 r0
+; the captured pawn is behind the to square (below it for white, above it for black)
+mov r1 mkTo
+load16 r1 r1
+mov r0 mkPiece
 load8 r0 r0
-push16 r0
-call hashToggle
-mov r0 r6
-dec2 r0
-load16 r0 r0
-call matGet
-mov r5 0
-sub r0 r5 r0
-call scoreAdd
-pop16 r0
-pop16 r1
-push16 r1
-call pstGet
-mov r5 128
-sub r0 r5 r0
-call scoreAdd
-pop16 r0
-push16 r0
+skip5 r0
+inc32 r1
+dec16 r1
+load8 r0 r1
+call pieceOff
+mov r0 r1
 call listRemove
 mov r1 8
 shl r0 r0 r1
@@ -268,46 +294,38 @@ mov r1 Empty
 or r0 r0 r1
 mov r1 mkUndo
 store16 r1 r0
-pop16 r0
-mov r1 Empty
-store8 r0 r1
+mov r1 mkTo
+load16 r1 r1
+mov r0 mkPiece
+load8 r0 r0
+skip5 r0
+inc32 r1
+dec16 r1
+mov r0 Empty
+store8 r1 r0
 jmp makeMoveFinish
 label makeMoveCastle
+; the king has moved: now the rook, on the board, in its list and in the score and key
 mov r0 mkTo
 load16 r0 r0
-call castleRookSquares
+call castleRookSquares ; r0=rook from, r1=rook to
 load8 r3 r0 ; rook
-push16 r0
+mov r2 r0
+mov r0 r3
+call pieceOn ; (on its to square, r1)
 push16 r1
-mov r1 r0
+mov r1 r2
 mov r0 r3
-call hashToggle ; rook leaves its square
-mov r1 r6
-dec2 r1
-load16 r1 r1
-mov r0 r3
-call hashToggle ; and arrives
+call pieceOff
 pop16 r1
-pop16 r0
+mov r0 Empty
+store8 r2 r0
 store8 r1 r3
-mov r2 Empty
-store8 r0 r2
-push16 r0
-push16 r1
+mov r0 r2
 mov r2 wList
 skip5 r3
 mov r2 bList
 call listMoveSq
-pop16 r1
-mov r0 r3
-call pstGet
-call scoreAdd
-pop16 r1
-mov r0 r3
-call pstGet
-mov r5 0
-sub r0 r5 r0
-call scoreAdd
 label makeMoveFinish
 mov r0 stm
 load8 r1 r0
@@ -322,22 +340,13 @@ store16 r0 r1
 mov r0 mkUndo
 load16 r0 r0
 ret
+; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
+; record its list index in the undo information
 label makeMoveCapture
 mov r0 r4
-call hashToggle
-; score-=mat(cap)+pst(cap,to)-128
+call pieceOff
 mov r0 r4
-call matGet
-push16 r0
-mov r0 r4
-call pstGet
-pop16 r5
-add r0 r0 r5
-mov r5 128
-sub r0 r0 r5
-mov r5 0
-sub r0 r5 r0
-call scoreAdd
+call phaseSub
 push16 r1
 push16 r2
 push16 r3
@@ -462,16 +471,21 @@ mov r0 r2
 call listRestore
 jmp unmakeMoveCaptureDone
 
-; stateSave() - pushes castle, epSq, score and hashKey (as words) for stateRestore. Preserves r0, r2-r4.
+
+; stateSave() - pushes what makeMove changes but unmakeMove doesn't restore, for stateRestore: 5 words, the
+; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg and hashKey. Preserves r0, r2-r4.
 label stateSave
 pop16 r5 ; return address
 mov r1 castle
-load8 r1 r1
+load16 r1 r1 ; castle and phase
 push16 r1
 mov r1 epSq
 load16 r1 r1
 push16 r1
-mov r1 score
+mov r1 scoreMg
+load16 r1 r1
+push16 r1
+mov r1 scoreEg
 load16 r1 r1
 push16 r1
 mov r1 hashKey
@@ -486,13 +500,15 @@ pop16 r0
 mov r1 hashKey
 store16 r1 r0
 pop16 r0
-mov r1 score
+mov r1 scoreEg
+store16 r1 r0
+pop16 r0
+mov r1 scoreMg
 store16 r1 r0
 pop16 r0
 mov r1 epSq
 store16 r1 r0
 pop16 r0
 mov r1 castle
-store8 r1 r0
+store16 r1 r0
 mov r7 r5
-

@@ -4,7 +4,10 @@ db pieceChars '?BRQPNK??brqpnk?',0
 db boardStmStr 'side ',0
 db boardCastleStr ' castle ',0
 db boardEpStr ' ep ',0
-db boardScoreStr ' score ',0
+db boardScoreStr ' mg ',0
+db boardEgStr ' eg ',0
+db boardPhaseStr ' phase ',0
+db boardEvalStr ' eval ',0
 db boardCheckStr ' check ',0
 db boardKeyStr ' key ',0
 
@@ -258,8 +261,22 @@ and r0 r0 r1
 call putdec
 mov r0 boardScoreStr
 call puts0
-mov r0 score
+mov r0 scoreMg
 load16 r0 r0
+call putdecsigned
+mov r0 boardEgStr
+call puts0
+mov r0 scoreEg
+load16 r0 r0
+call putdecsigned
+mov r0 boardPhaseStr
+call puts0
+mov r0 phase
+load8 r0 r0
+call putdec
+mov r0 boardEvalStr
+call puts0
+call evaluate
 call putdecsigned
 mov r0 boardCheckStr
 call puts0
