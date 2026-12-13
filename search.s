@@ -458,6 +458,40 @@ skipeqz r1
 jmp nodeTickDone
 mov r1 TickInterval
 store8 r0 r1
+; node limit: stop once nodes>=nodeLimit (both 32 bit, big endian)
+mov r0 nodeLimit
+load16 r1 r0
+inc2 r0
+load16 r0 r0
+or r0 r0 r1
+cmp r0 r0 r0
+skipneqz r0
+jmp nodeTickTime ; no limit
+push16 r2
+mov r0 nodes
+load16 r0 r0
+mov r1 nodeLimit
+load16 r1 r1
+cmp r2 r0 r1 ; high words
+skipeq r2
+jmp nodeTickNodesCmp
+mov r0 nodes
+inc2 r0
+load16 r0 r0
+mov r1 nodeLimit
+inc2 r1
+load16 r1 r1
+cmp r2 r0 r1 ; low words
+label nodeTickNodesCmp
+mov r1 r2
+pop16 r2
+skipge r1
+jmp nodeTickTime ; nodes<limit
+mov r0 stopFlag
+mov r1 1
+store8 r0 r1
+jmp nodeTickDone
+label nodeTickTime
 mov r0 timeLimit
 load16 r1 r0
 cmp r0 r1 r1

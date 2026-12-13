@@ -199,15 +199,15 @@ def main():
 			sys.stderr.write('bridge: no shell prompt\n')
 		conn.send_line(command)
 
-	gui = queue.Queue()
+	# GUI lines go into the same queue as the engine's, as ('gui', line), so the main loop just blocks on it
 	def gui_reader():
 		for line in sys.stdin:
-			gui.put(line.strip())
-		gui.put('quit')
+			conn.lines.put(('gui', line.strip()))
+		conn.lines.put(('gui', 'quit'))
 	threading.Thread(target=gui_reader, daemon=True).start()
 
 	try:
-		run(conn, gui, shell)
+		run(conn, shell)
 	finally:
 		if isinstance(conn, ProcConn):
 			conn.close(shutdown=ARGS.kernel)
@@ -215,41 +215,39 @@ def main():
 			import shutil
 			shutil.rmtree(work, ignore_errors=True)
 
-def run(conn, gui, shell):
-	waiting = None  # 'readyok' or 'bestmove' while a command is in progress
+def run(conn, shell):
+	waiting = None  # 'readyok', 'bestmove' or 'uciok' while a command is in progress
 	started = not shell  # seen the engine's first UCI output (anything before is shell noise)
-	held = []
+	held = []  # GUI commands not sent yet (one command at a time goes to the engine)
 	def out(line):
 		sys.stdout.write(line + '\n')
 		sys.stdout.flush()
 	while True:
-		# engine output
-		try:
-			while True:
-				line = conn.lines.get(timeout=0.02)
-				if line is None:
-					return
-				log('< ' + line)
-				if KERNEL_LOG.match(line):
+		item = conn.lines.get()
+		if item is None:
+			return  # the engine's output ended
+		if isinstance(item, tuple):
+			held.append(item[1])
+		else:
+			line = item
+			log('< ' + line)
+			if KERNEL_LOG.match(line):
+				continue
+			l = PROMPT.sub('', line)  # output can follow a shell prompt on the same line
+			if not started:
+				if not any(l.startswith(s) for s in UCI_START):
 					continue
-				l = PROMPT.sub('', line)  # output can follow a shell prompt on the same line
-				if not started:
-					if not any(l.startswith(s) for s in UCI_START):
-						continue
-					started = True
-				if l.endswith('$ ') or l.endswith('$'):
-					continue
-				if waiting and l.startswith(waiting):
-					waiting = None
-					if l.startswith('readyok') and held and held[0] == '#isready-internal':
-						held.pop(0)
-						continue
+				started = True
+			if l.endswith('$ ') or l.endswith('$'):
+				continue
+			if waiting and l.startswith(waiting):
+				waiting = None
+				if l.startswith('readyok') and held and held[0] == '#isready-internal':
+					held.pop(0)
+					l = None
+			if l is not None:
 				out(l)
-		except queue.Empty:
-			pass
-		# GUI input
-		while not gui.empty():
-			held.append(gui.get())
+		# send what we can
 		while held and waiting is None:
 			cmd = held.pop(0)
 			if cmd == '#isready-internal':

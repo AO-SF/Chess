@@ -5,6 +5,7 @@ aw goTime 2 ; 32 bit: our clock
 aw goInc 1
 aw goMovesToGo 1
 aw goMoveTime 1
+aw nodeLimit 2 ; 32 bit, 0 for none (go nodes N)
 
 db goWordDepth 'depth',0
 db goWordMoveTime 'movetime',0
@@ -13,6 +14,7 @@ db goWordBtime 'btime',0
 db goWordWinc 'winc',0
 db goWordBinc 'binc',0
 db goWordMovesToGo 'movestogo',0
+db goWordNodes 'nodes',0
 
 ; goCommand(r0=arguments)
 label goCommand
@@ -30,6 +32,10 @@ store16 r2 r1
 mov r2 goMovesToGo
 store16 r2 r1
 mov r2 goMoveTime
+store16 r2 r1
+mov r2 nodeLimit
+store16 r2 r1
+inc2 r2
 store16 r2 r1
 label goParseLoop
 call skipSpaces
@@ -62,6 +68,25 @@ mov r2 goMoveTime
 store16 r2 r1
 jmp goParseLoop
 label goParseNotMoveTime
+pop16 r0
+push16 r0
+mov r1 goWordNodes
+call matchWord
+cmp r1 r0 r0
+skipneqz r1
+jmp goParseNotNodes
+dec2 r6
+call goNumber
+mov r1 goNum
+load16 r2 r1
+mov r3 nodeLimit
+store16 r3 r2
+inc2 r1
+load16 r2 r1
+inc2 r3
+store16 r3 r2
+jmp goParseLoop
+label goParseNotNodes
 pop16 r0
 push16 r0
 mov r1 goWordWtime
