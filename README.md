@@ -43,6 +43,8 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator
 - `tests/perftrandom.py [games] [depth] [seed]` - perft of random positions checked against python-chess
 - `tests/selfplay.py [games] [depth] [bridge args]` - plays against a random mover through the bridge
+- `tools/profile.py "position startpos" "go depth 4"` - runs commands in the emulator and shows where the VM
+  instructions went, by function and by label
 
 ## Design
 
@@ -59,8 +61,10 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
   `makeMove`. The tables are bytes in the program (no RAM).
 - **Search:** fail-soft alpha-beta with quiescence (captures), check extensions, iterative deepening, and
   repetition detection with a 16 bit hash. No transposition table (no RAM for one).
-- **RAM:** about 0x200 bytes of variables and board, plus the stack (search frames and move lists), well under the
-  ~1.5 KB a process can have in ArduinoOS's shared 2.5 KB `/tmp`.
+- **RAM:** about 0x21D bytes of variables and board, then the stack (search frames and move lists, roughly
+  100-150 bytes a ply). The search stops going deeper (returning the static eval) once the stack nears 1.5 KB,
+  since ArduinoOS keeps every process's RAM in one shared 2.5 KB `/tmp`. `go` reports the most used as
+  `info string ram N`.
 
 ## Speed
 

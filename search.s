@@ -16,6 +16,10 @@ const Mate 30000
 const NegMate 35536 ; -30000
 const MateNear 29800 ; scores beyond this are mates
 const MaxPly 40
+; The stack may not grow past RamLimit+RamListMax (a node's frame, move list and child call): /tmp is 2.5 KB shared by
+; all processes, and the shell and init take ~650 bytes of it. Nodes beyond the limit return their static eval.
+const RamListMax 200
+const RamLimit 34068 ; 0x8000+1500-RamListMax, i.e. at most ~1.5 KB of RAM
 const MaxDepth 40
 const TickInterval 64 ; check the time every this many nodes
 
@@ -787,6 +791,10 @@ mov r3 MaxPly
 cmp r3 r5 r3
 skiplt r3
 jmp qsearchStandPat
+mov r3 RamLimit
+cmp r3 r6 r3
+skiplt r3
+jmp qsearchStandPat ; out of RAM
 ; frame (legal starts at 1 so that no captures returns the stand pat score rather than a mate/stalemate)
 mov r5 fp
 load16 r4 r5
@@ -831,6 +839,10 @@ mov r3 0
 cmps r3 r2 r3
 skipgt r3
 jmp qsearch
+mov r3 RamLimit
+cmp r3 r6 r3
+skiplt r3
+jmp qsearch ; out of RAM for more full-width plies
 call nodeTick
 mov r5 fp
 load16 r4 r5

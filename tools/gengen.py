@@ -104,6 +104,7 @@ def pushPromos():
 
 def pieceLoopStart(side, name):
 	S = side['S']
+	w('; %s%s() - see the top of this file' % (name, S))
 	w('label %s%s' % (name, S))
 	w('pop16 r5')
 	w('mov r0 genRet')
@@ -328,6 +329,7 @@ def attacked(side):
 	S = side['S']
 	pre = 'attackedBy' + S
 	yes = pre + 'Yes'
+	w('; %s(r0=square pointer) - see the top of this file' % pre)
 	w('label ' + pre)
 	# pawns: a pawn of this side on t-fwd-1 or t-fwd+1 attacks t
 	fwd = side['fwd']
