@@ -2,6 +2,7 @@
 
 aw goNum 2 ; 32 bit
 aw goTime 2 ; 32 bit: our clock
+aw goHalf 1 ; half the time left (65535 if that's more), the cap on the time limit
 aw goInc 1
 aw goMovesToGo 1
 aw goMoveTime 1
@@ -222,8 +223,8 @@ label goParseDone
 load16 r0 goMoveTime
 skipneq r0 0
 jmp goNoMoveTime
-mov r1 timeLimit
-store16 r1 r0
+store16 timeLimit r0
+store16 softLimit r0 ; (a fixed time per move: no point saving any)
 jmp goTimeDone
 label goNoMoveTime
 mov r0 goTime
@@ -233,8 +234,8 @@ load16 r2 r0
 or r1 r1 r2
 skipneq r1 0
 jmp goNoClock
-; budget=time/movestogo (default 15)+inc*3/4, at most half the time left and 60 s (15 and the quarter in
-; rootSearch were tuned with board-time matches: +55 Elo at 120+1 and +58 at 600+5 over 25 and a half)
+; budget=time/movestogo (default 15)+inc*3/4, at most half the time left and 60 s (15 and the soft limit's
+; quarter were tuned with board-time matches: +55 Elo at 120+1 and +58 at 600+5 over 25 and a half)
 load16 r0 goTime
 push16 r0 ; time is over 65.5 s if non-zero
 mov r0 goTime
@@ -262,18 +263,30 @@ mov r0 65535 ; overflowed
 pop16 r1 ; half
 pop16 r2 ; high word
 skipeq r2 0
-jmp goBudgetCapped
+mov r1 65535 ; over 65.5 s left: no cap from it
+store16 goHalf r1
 skiple r0 r1
 mov r0 r1
-label goBudgetCapped
 mov r1 60000
 cmp r2 r0 r1
 skiple r2
 mov r0 r1
 skipneq r0 0
 mov r0 1
-mov r1 timeLimit
-store16 r1 r0
+; soft limit: a quarter of it. Iterations each take several times the last, so one started later would seldom
+; finish: the time is better saved for later moves.
+shr r1 r0 2
+store16 softLimit r1
+; hard limit: 1.5 times it, at most half the time left: an iteration started before the soft limit can run on
+; to finish (+29 Elo at 120+1 and +22 at 600+5 over stopping at the budget; 2 times did no better)
+shr r1 r0 1
+add r1 r0 r1
+skiplt r1 r0
+mov r0 r1 ; (unless it overflowed)
+load16 r1 goHalf
+skiple r0 r1
+mov r0 r1
+store16 timeLimit r0
 jmp goTimeDone
 label goNoClock
 mov r0 timeLimit

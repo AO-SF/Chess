@@ -120,7 +120,9 @@ the two king terms (11% dearer) +21 +/- 19, so that set is the default. A bishop
 
 Time management was tuned the same way (board time, 1000 games a match): a budget per move of the clock/15 plus
 3/4 of the increment (it was /25), and no new iteration once a quarter of it has gone (it was half), is +55 +/- 16
-at 120+1 and +58 +/- 28 at 600+5 (400 games). Starting iterations later loses time on ones that seldom finish.
+at 120+1 and +58 +/- 28 at 600+5 (400 games). Starting iterations later loses time on ones that seldom finish. An iteration already running may then go on to 1.5 times the
+budget (at most half the time left): +29 +/- 15 at 120+1 and +22 +/- 25 at 600+5. With go movetime there is no
+soft limit (no time to save).
 
 ## Speed
 
