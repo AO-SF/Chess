@@ -16,15 +16,19 @@ here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALU = {'add', 'sub', 'mul', 'div', 'xor', 'or', 'and', 'cmp', 'cmps', 'shl', 'shr'}
 REGS = {'r%d' % i for i in range(8)}
 
-def symbols():
+def symbols(extra=()):
+	# consts and RAM variables from every .s file, plus 'extra' lines (a filter's input: its file may be the one
+	# being written, already emptied by the shell's redirection)
 	consts, ramvars = {}, set()
+	lines = list(extra)
 	for path in glob.glob(os.path.join(here, '*.s')):
-		for line in open(path):
-			t = line.split(';')[0].split()
-			if len(t) >= 3 and t[0] == 'const':
-				consts[t[1]] = t[2]
-			elif len(t) >= 2 and t[0] in ('ab', 'aw'):
-				ramvars.add(t[1])
+		lines += open(path).readlines()
+	for line in lines:
+		t = line.split(';')[0].split()
+		if len(t) >= 3 and t[0] == 'const':
+			consts[t[1]] = t[2]
+		elif len(t) >= 2 and t[0] in ('ab', 'aw'):
+			ramvars.add(t[1])
 	return consts, ramvars
 
 def value(tok, consts, depth=0):
@@ -133,12 +137,14 @@ def optimise(lines, consts, ramvars):
 	return out, changed
 
 if __name__ == '__main__':
-	consts, ramvars = symbols()
 	total = 0
 	if sys.argv[1:] == ['-']:
-		new, n = optimise(sys.stdin.readlines(), consts, ramvars)
+		lines = sys.stdin.readlines()
+		consts, ramvars = symbols(lines)
+		new, n = optimise(lines, consts, ramvars)
 		sys.stdout.writelines(new)
 		sys.exit(0)
+	consts, ramvars = symbols()
 	for path in sys.argv[1:]:
 		lines = open(path).readlines()
 		new, n = optimise(lines, consts, ramvars)

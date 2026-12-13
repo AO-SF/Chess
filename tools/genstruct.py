@@ -47,12 +47,18 @@ def lookup(reg, table):
 def accumulate(cnt, name, sign):
 	# r3 += sign*cnt*mg, r4 += sign*cnt*eg (cnt is clobbered only if both weights are used)
 	mg, eg = wt(name)
-	op = 'add' if sign > 0 else 'sub'
 	for acc, v in (('r3', mg), ('r4', eg)):
+		op = 'add' if sign > 0 else 'sub'
 		if v == 0:
 			continue
+		if v < 0:
+			v = -v
+			op = 'sub' if op == 'add' else 'add'
 		if v == 1:
 			w('%s %s %s %s' % (op, acc, acc, cnt))
+		elif v <= 255:
+			w('mul r5 %s %d' % (cnt, v))
+			w('%s %s %s r5' % (op, acc, acc))
 		else:
 			w('mov r5 %d' % u16(v))
 			w('mul r5 %s r5' % cnt)
@@ -73,13 +79,14 @@ def side(white):
 	needF = any(wt(n) != [0, 0] for n in ('doubled', 'isolated', 'kingopen', 'shield'))
 	needCount = wt('doubled') != [0, 0]
 	if needF:
-		w('mov r2 0')
 		if needCount:
 			w('mov r1 0')
 		for r in ranks:
-			w('mov r0 pm%d' % (own + r))
-			w('load8 r0 r0')
-			w('or r2 r2 r0')
+			if r == ranks[0] and not needCount:
+				w('load8 r2 pm%d' % (own + r))
+				continue
+			w('load8 r0 pm%d' % (own + r))
+			w('or r2 r2 r0' if r != ranks[0] else 'mov r2 r0')
 			if needCount:
 				pop('r0')
 				w('add r1 r1 r0')
@@ -91,47 +98,54 @@ def side(white):
 		accumulate('r1', 'doubled', sign)
 	# king: file span in r1, then kingopen = popcount(span & ~F), shield = own pawns 1-2 ranks ahead in span
 	if wt('kingopen') != [0, 0] or wt('shield') != [0, 0]:
-		w('mov r0 %s' % ('wList' if white else 'bList'))
-		w('load8 r0 r0 ; king square')
-		w('push16 r0')
-		w('mov r5 7')
-		w('and r1 r0 r5')
+		kingSq = 'wList' if white else 'bList'
+		w('load8 r0 %s ; king square' % kingSq)
+		w('and r1 r0 7')
 		lookup('r1', 'kingSpanTable')
 		if wt('kingopen') != [0, 0]:
-			w('mov r0 255')
-			w('xor r0 r2 r0')
+			w('xor r0 r2 255')
 			w('and r0 r0 r1')
 			pop('r0')
 			accumulate('r0', 'kingopen', sign)
-		w('pop16 r0')
+			if wt('shield') != [0, 0]:
+				w('load8 r0 %s ; king square again' % kingSq)
 		if wt('shield') != [0, 0]:
-			# rank index of the king: r0>>4; pawn masks ahead: own+kr+1, own+kr+2 (white) or own+kr-1, -2
-			w('mov r5 4')
-			w('shr r0 r0 r5')
-			w('mov r5 7')
-			w('and r0 r0 r5')
-			edge = 7 if white else 0
-			w('mov r5 %d' % edge)
-			w('cmp r5 r0 r5')
+			# king's rank index r0>>4 (0x88: at most 7); pawn masks ahead: own+kr+1 and +2 (white), -1 and -2
+			# (black). The pointer goes in r2 if F isn't needed afterwards (by isolated), else on the stack.
+			w('shr r0 r0 4')
+			w('cmp r5 r0 %d' % (7 if white else 0))
 			w('skipneq r5')
 			w('jmp struct%sShieldDone' % c)
-			step = 'inc r0' if white else 'dec r0'
+			step = 'inc' if white else 'dec'
+			keepF = wt('isolated') != [0, 0]
+			ptr = 'r0' if keepF else 'r2'
 			w('mov r5 pm%d' % own)
-			w('add r0 r0 r5')
-			w(step + ' ; the mask 1 rank ahead of the king')
-			w('push16 r0')
-			w('load8 r0 r0')
+			w('add %s r0 r5' % ptr)
+			w('%s %s ; the mask 1 rank ahead of the king' % (step, ptr))
+			if keepF:
+				w('push16 r0')
+				w('load8 r0 r0')
+			else:
+				w('load8 r0 r2')
 			w('and r0 r0 r1')
 			pop('r0')
-			w('pop16 r5')
-			w('push16 r0')
-			w(step.replace('r0', 'r5') + ' ; 2 ranks ahead (for a king on the 7th relative rank this is the other')
-			w('; colour\'s back rank byte, always 0)')
-			w('load8 r0 r5')
-			w('and r0 r0 r1')
-			pop('r0')
-			w('pop16 r5')
-			w('add r0 r0 r5')
+			if keepF:
+				w('pop16 r5')
+				w('push16 r0')
+				w('%s r5 ; 2 ranks ahead (for a king on the 7th relative rank this is the other' % step)
+				w('; colour\'s back rank byte, always 0)')
+				w('load8 r0 r5')
+				w('and r0 r0 r1')
+				pop('r0')
+				w('pop16 r5')
+				w('add r0 r0 r5')
+			else:
+				w('%s r2 ; 2 ranks ahead (for a king on the 7th relative rank this is the other' % step)
+				w('; colour\'s back rank byte, always 0)')
+				w('load8 r2 r2')
+				w('and r2 r2 r1')
+				pop('r2')
+				w('add r0 r0 r2')
 			accumulate('r0', 'shield', sign)
 			label('struct%sShieldDone' % c)
 	# isolated: pawns on files in F & ~adjacent(F)
@@ -171,26 +185,35 @@ def side(white):
 			w('add r1 r1 r0')
 		accumulate('r1', 'connected', sign)
 	# passed: from the most advanced rank back, r2 = enemy pawns on the ranks ahead
+	# (r2 is empty until the first enemy rank is added). Each rank: skip it if it has no own pawns, then keep
+	# those on free files.
 	if any(wt('passed%d' % (rel(r) + 1)) != [0, 0] for r in ranks):
-		w('mov r2 0')
+		r2empty = True
 		order = list(reversed(ranks)) if white else list(ranks)
 		for r in order:
 			ahead = r + 1 if white else r - 1
 			if 1 <= ahead <= 6:
-				w('mov r0 pm%d' % (enemy + ahead))
-				w('load8 r0 r0')
-				w('or r2 r2 r0')
+				if r2empty:
+					w('load8 r2 pm%d' % (enemy + ahead))
+					r2empty = False
+				else:
+					w('load8 r0 pm%d' % (enemy + ahead))
+					w('or r2 r2 r0')
 			name = 'passed%d' % (rel(r) + 1)
 			if wt(name) == [0, 0]:
 				continue
-			w('mov r0 r2')
-			lookup('r0', 'freeTable')
-			w('mov r5 pm%d' % (own + r))
-			w('load8 r5 r5')
-			w('and r0 r0 r5')
+			w('load8 r0 pm%d' % (own + r))
 			w('cmp r5 r0 r0')
 			w('skipneqz r5')
 			w('jmp struct%sPassed%d' % (c, r))
+			if not r2empty:
+				w('mov r5 freeTable')
+				w('add r5 r5 r2')
+				w('load8 r5 r5')
+				w('and r0 r0 r5')
+				w('cmp r5 r0 r0')
+				w('skipneqz r5')
+				w('jmp struct%sPassed%d' % (c, r))
 			pop('r0')
 			accumulate('r0', name, sign)
 			label('struct%sPassed%d' % (c, r))
@@ -209,22 +232,13 @@ w('mov r4 0')
 side(True)
 side(False)
 w('; scoreMg += r3-structMg, structMg = r3 (and the same for eg)')
-w('mov r0 structMg')
-w('load16 r1 r0')
-w('store16 r0 r3')
-w('sub r3 r3 r1')
-w('mov r0 scoreMg')
-w('load16 r1 r0')
-w('add r1 r1 r3')
-w('store16 r0 r1')
-w('mov r0 structEg')
-w('load16 r1 r0')
-w('store16 r0 r4')
-w('sub r4 r4 r1')
-w('mov r0 scoreEg')
-w('load16 r1 r0')
-w('add r1 r1 r4')
-w('store16 r0 r1')
+for acc, part in (('r3', 'Mg'), ('r4', 'Eg')):
+	w('load16 r1 struct%s' % part)
+	w('store16 struct%s %s' % (part, acc))
+	w('sub %s %s r1' % (acc, acc))
+	w('load16 r1 score%s' % part)
+	w('add r1 r1 %s' % acc)
+	w('store16 score%s r1' % part)
 w('ret')
 w('')
 
