@@ -98,8 +98,8 @@ ret
 
 ; search(r0=alpha, r1=beta, r2=depth) - returns r0=score (fail soft)
 ;
-; Depth 0 goes to qsearch. Otherwise: push the frame, return 0 for a repetition, extend by a ply when in check,
-; then loop over the moves in stages (captures best first, then quiet moves). For each move: make it, skip it
+; Depth 0 goes to qsearch. Otherwise: push the frame, return 0 for a repetition (no check extension: it
+; cost more than it found at the board's depths), then loop over the moves in stages (captures best first, then quiet moves). For each move: make it, skip it
 ; if it left our king attacked, search the child with the window negated, take it back, and update
 ; best/alpha, returning at once on a beta cutoff. With no legal moves it's mate (-Mate+ply) or stalemate (0).
 label search
@@ -143,16 +143,6 @@ cmp r1 r0 r0
 pop16 r0
 skipeqz r1
 jmp searchReturnZero
-cmp r1 r0 r0
-skipneqz r1
-jmp searchNoExtension
-; check extension
-load16 r4 fp
-inc6 r4
-load16 r1 r4
-inc r1
-store16 r4 r1
-label searchNoExtension
 call evaluate
 push16 r0 ; eval
 ; on the previous iteration's PV: this node's move from it (0 when the line ends, which ends following it)
