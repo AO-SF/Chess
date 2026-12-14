@@ -126,6 +126,9 @@ nodes, but cost about 23% more VM instructions per node. At equal time (the othe
 nodes, 800 games each): all six terms 0 +/- 19, passed pawns alone (7% dearer) -3 +/- 17, passed pawns plus
 the two king terms (11% dearer) +21 +/- 19, so that set is the default. A bishop pair bonus (refitted with it:
 27/54) was +5 +/- 16 at 1000 nodes but -12 +/- 15 at 120+1 in board time (1000 games each), so it was left out.
+Kept almost free (bishop counts in the castle byte's spare bits, updated only on captures and promotions, 1% more
+instructions per node), it was again no measurable gain: +10 and -7 +/- 11 in two runs of 4000 games at 120+1,
+-11 +/- 22 at 600+5 (1000 games).
 
 Time management was tuned the same way (board time, 1000 games a match): a budget per move of the clock/15 plus
 3/4 of the increment (it was /25), and no new iteration once a quarter of it has gone (it was half), is +55 +/- 16
