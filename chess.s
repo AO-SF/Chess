@@ -73,6 +73,7 @@ requireend history.s
 requireend struct.s
 requireend pv.s
 requireend tables.s
+requireend book.s
 requireend layout.s ; last: see the RAM layout below
 
 const BoardBase 33024 ; 0x8100
