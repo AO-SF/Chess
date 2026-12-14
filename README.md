@@ -135,6 +135,8 @@ for SEE, 14% fewer nodes at bench depth 4) is +6 +/- 15 at 120+1 (2000 games) an
 Counting knight guards too was -8 and -2; using the test in the main search at depth 1 or 1-2, -5 and -3.
 Dropping the check extension is +26 +/- 15 at 120+1 (2000 games) and +20 +/- 28 at 600+5 (600 games). More LMR
 (from the 3rd move, at depth 2) was -2 and -23, null move R=3 at every depth +4 (1000 games).
+Reverse futility up to depth 5, futility at depth 2 (margin 250 a ply), and sorting quiet moves by their
+piece-square gain (an insertion sort, from depth 2 or 3) all scored 50.0-50.2% (2000 games).
 
 ## Speed
 

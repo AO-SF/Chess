@@ -52,6 +52,11 @@ skiplts r2 r1
 jmp qsearchStandPat ; eval>=beta
 skiples r2 r0
 mov r0 r2 ; alpha=max(alpha, eval)
+; when even winning a queen (plus some) can't reach alpha, don't generate the captures
+mov r3 1000
+add r3 r2 r3
+skipgts r3 r0
+jmp qsearchStandPat
 load8 r5 ply
 skiplt r5 MaxPly
 jmp qsearchStandPat
