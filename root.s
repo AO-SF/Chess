@@ -293,6 +293,10 @@ skipge r0 r1
 jmp rootDepthLoop
 label rootPrintBest
 load16 r6 rootStart
+; the search's last move may have been made with the hash key off (from a qsearch node): back on, for the
+; moves the game goes on with
+mov r0 0
+store8 hashOff r0
 jmp reportFinished
 
 ; bookMove() - r0=a move from the opening book (book.s) for the position (hashKey), from<<8|to without flags, or

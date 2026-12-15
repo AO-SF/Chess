@@ -24,8 +24,9 @@ push16 r3
 mov r3 1
 label pieceOnOff
 push16 r2
-; hash key ^= key(piece, square): an odd multiply and an xorshift of piece and square (distinct for each
-; pair), computed rather than read from a table
+; hash key ^= key(piece, square): two rounds of an odd multiply and an xorshift of piece and square (distinct
+; for each pair), computed rather than read from a table. (One round made the keys of mirrored white and black
+; moves cancel out: after both sides castled, Re1 and Re8 gave the same key as before them.)
 load8 r5 hashOff
 skipeq r5 0
 jmp pieceOnOffNoHash
@@ -35,6 +36,10 @@ add r2 r2 r1
 mov r5 40503
 mul r2 r2 r5
 shr r5 r2 7
+xor r2 r2 r5
+mov r5 40503
+mul r2 r2 r5
+shr r5 r2 9
 xor r2 r2 r5
 load16 r5 hashKey
 xor r2 r2 r5
