@@ -1,0 +1,21 @@
+#!/bin/bash
+# Runs the regression tests: builds, then perft (tests/perft.sh), the state tests (tests/state.py), the
+# interface tests (tests/play.py, if play.s exists) and a short bench (its numbers are only shown, as a change
+# to the search may change them). Exits non-zero if anything failed.
+# PY: a python with python-chess (default: python3).
+cd "$(dirname "$0")/.."
+PY="${PY:-python3}"
+fail=0
+step() { echo "== $*"; "$@" || { echo "FAILED: $*"; fail=1; }; }
+./build.sh || exit 1
+step tests/perft.sh
+if "$PY" -c 'import chess' 2> /dev/null; then
+	step "$PY" tests/state.py
+	[ -f play.s ] && step "$PY" tests/play.py
+else
+	echo "skipped tests/state.py and tests/play.py: $PY has no python-chess (set PY)"
+fi
+echo "== tests/bench.sh 3"
+tests/bench.sh 3 | tail -1
+[ $fail = 0 ] && echo "all passed" || echo "SOME FAILED"
+exit $fail

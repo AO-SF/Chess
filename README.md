@@ -19,7 +19,7 @@ through functions each front end defines (`reportBook`, `reportIteration`, `repo
 `gen.s`, `struct.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/genstruct.py`,
 `tools/gentables.py` or `tools/genbench.py`, rerun them (`python3 tools/gengen.py | python3 tools/peephole.py - >
 gen.s`, the same for `genstruct.py > struct.s`; `python3 tools/gentables.py > tables.s`), then run
-`python3 tools/liveopt.py`, which rewrites all of the engine's files in place (it is idempotent, so also run it
+`python3 tools/liveopt.py` (`tools/regen.sh` does all of this), which rewrites all of the engine's files in place (it is idempotent, so also run it
 after editing any file by hand).
 
 - `tools/peephole.py` turns a `mov` into a scratch register plus an ALU op, load or store into one ALU immediate
@@ -67,6 +67,10 @@ each move the time in the engine's final `info nodes N time T` line.
 
 ## Tests
 
+- `tests/run` - all of the regression tests below that check something (build, perft, state, interface), plus
+  a short bench; `PY=` a python with python-chess
+- `tests/state.py` - the search leaves the position unchanged, and the incrementally kept state matches a fresh
+  setup from a FEN, for random positions
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator
 - `tests/perftrandom.py [games] [depth] [seed]` - perft of random positions checked against python-chess
 - `tests/selfplay.py [games] [depth] [bridge args]` - plays against a random mover through the bridge
