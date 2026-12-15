@@ -13,7 +13,7 @@
 #   mov rT var / load8 rD rT    ->  load8 rD var      (also load16; var: an ab/aw variable)
 #   mov rT var / store8 rT rV   ->  store8 var rV     (also store16)
 #
-# "Not needed" comes from a liveness analysis over all of the engine's files, following jumps, skips and
+# "Not needed" comes from a liveness analysis over all of the engine's files (both front ends), following jumps, skips and
 # fall-through. Calls and returns are interprocedural: a call reads what the callee reads before writing it,
 # and the registers live at a ret are those live after any call to a function that can reach it. Calls to
 # library functions read their arguments (LIBRARY_ARGS). An indirect jump (other than a return) reads what any label used as a value
@@ -39,6 +39,8 @@ ALU3 = {'add', 'sub', 'mul', 'div', 'xor', 'or', 'and', 'cmp', 'cmps', 'shl', 's
 UNSIGNED = {'eq': 'eq', 'neq': 'neq', 'lt': 'lt', 'le': 'le', 'gt': 'gt', 'ge': 'ge'}
 SIGNED = {'eq': 'eq', 'neq': 'neq', 'lt': 'lts', 'le': 'les', 'gt': 'gts', 'ge': 'ges'}
 SKIP_PROGRAMS = {'bench.s'}
+PROGRAMS = ['chess.s', 'play.s']  # the front ends: their files are analysed as one program, a label defined
+# in several of them (the search's report hooks) reaching every definition, so a change suits them all
 # the library functions the engine calls, and the registers they take (from their comments in ArduinoOS's
 # src/userspace/bin/lib); any other library call reads r0-r4
 LIBRARY_ARGS = {'exit': {'r0'}, 'puts0': {'r0'}, 'putc0': {'r0'}, 'putdec': {'r0'}, 'putdecsigned': {'r0'},
@@ -96,7 +98,7 @@ def liveness(lines):
 	labels = {}
 	for i, t in enumerate(T):
 		if t and t[0] == 'label':
-			labels[t[1]] = i
+			labels.setdefault(t[1], []).append(i)  # (a front end's hooks are defined once in each front end)
 	valueLabels = set()
 	for t in T:
 		if not t or t[0] in ('label', 'jmp', 'call'):
@@ -120,7 +122,7 @@ def liveness(lines):
 		op = t[0]
 		nx = nextCode(i)
 		if op == 'jmp':
-			s = [labels[t[1]]] if t[1] in labels else ['ALL']
+			s = list(labels[t[1]]) if t[1] in labels else ['ALL']
 		elif op == 'ret' or (op == 'mov' and t[1:] == ['r7', 'r5']):
 			# (the engine's 'mov r7 r5' jumps are all returns: functions that pop their return address to
 			# reach the stack under it)
@@ -152,10 +154,12 @@ def liveness(lines):
 	allRets = set()
 	for i, t in enumerate(T):
 		if t and t[0] == 'call' and t[1] in labels and t[1] not in valueLabels:
-			for r in retsFrom(labels[t[1]]):
-				callSites.setdefault(r, set()).add(i)
+			for d in labels[t[1]]:
+				for r in retsFrom(d):
+					callSites.setdefault(r, set()).add(i)
 	for l in valueLabels:
-		allRets |= retsFrom(labels[l])
+		for d in labels[l]:
+			allRets |= retsFrom(d)
 	eff = [effect(t) if t and t[0] not in DATA else (set(), set()) for t in T]
 	def solve(summary, use):
 		# summary: returns read nothing, giving at each function's entry the registers it reads before writing
@@ -176,7 +180,8 @@ def liveness(lines):
 					elif s == 'INDIRECT':
 						# an indirect jump can only reach a label used as a value (e.g. commandTable's handlers)
 						for l in valueLabels:
-							out |= liveIn[labels[l]]
+							for d in labels[l]:
+								out |= liveIn[d]
 					elif s == 'RET':
 						if summary:
 							pass
@@ -190,7 +195,9 @@ def liveness(lines):
 				r, w = eff[i]
 				t = T[i]
 				if t[0] == 'call' and len(t) == 2 and t[1] in labels:
-					r = (liveIn if summary else use)[labels[t[1]]]
+					r = set()
+					for d in labels[t[1]]:
+						r |= (liveIn if summary else use)[d]
 				inn = frozenset(r | (out - w))
 				if inn != liveIn[i] or out != liveOut[i]:
 					liveIn[i], liveOut[i] = inn, frozenset(out)
@@ -286,10 +293,17 @@ def apply(texts, lines, offsets, found):
 	return out, len(used) // 2
 
 def assemble():
+	# every program built from these files (the front ends)
 	tmp = tempfile.mkdtemp()
-	r = subprocess.run([os.path.join(aos, 'bin/aosf-asm'), '-I' + os.path.join(aos, 'src/userspace/bin'),
-		os.path.join(here, 'chess.s'), os.path.join(tmp, 'chess')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-	return r.returncode, r.stdout.decode()
+	code, msg = 0, ''
+	for prog in PROGRAMS:
+		if not os.path.exists(os.path.join(here, prog)):
+			continue
+		r = subprocess.run([os.path.join(aos, 'bin/aosf-asm'), '-I' + os.path.join(aos, 'src/userspace/bin'),
+			os.path.join(here, prog), os.path.join(tmp, prog[:-2])], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+		code |= r.returncode
+		msg += r.stdout.decode()
+	return code, msg
 
 def main():
 	files = sorted(f for f in glob.glob(os.path.join(here, '*.s')) if os.path.basename(f) not in SKIP_PROGRAMS)

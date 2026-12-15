@@ -1,4 +1,4 @@
-; go.s - the UCI 'go' command's arguments: sets the depth, node and time limits for the search
+; go.s - the UCI 'go' command's arguments: sets the depth, node and time limits for the search (UCI front end)
 
 aw goNum 2 ; 32 bit
 aw goTime 2 ; 32 bit: our clock
@@ -6,7 +6,6 @@ aw goHalf 1 ; half the time left (65535 if that's more), the cap on the time lim
 aw goInc 1
 aw goMovesToGo 1
 aw goMoveTime 1
-aw nodeLimit 2 ; 32 bit, 0 for none (go nodes N)
 
 db goWordDepth 'depth',0
 db goWordMoveTime 'movetime',0

@@ -1,5 +1,7 @@
 ; input.s - reading lines from stdin, and small string parsing helpers
 
+aw readOffset 2 ; 32 bit offset into stdin, for when it is a file
+
 ; readLine() - reads a line from stdin into lineBuf (without the newline/CR), returns r0=length read (0 at the
 ; end of input). A line too long for lineBuf is discarded (read to its end) and returned as an empty line.
 db lineTooLongStr 'info string line too long\n',0

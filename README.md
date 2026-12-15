@@ -11,6 +11,11 @@ using the assembler and library of an ArduinoOS checkout (`AOS`, default `/home/
 after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this script and installs them as
 `/usr/games/chess` and `/usr/games/chessbench`.
 
+The engine itself is `core.s` and the files it lists, shared by the front ends: `chess.s` (UCI, with
+`go.s`, `ucireport.s`, `perft.s` and `boardprint.s`) and `play.s` (the curses interface). The search reports
+through functions each front end defines (`reportBook`, `reportIteration`, `reportFinished`, `pollHook`; see
+`rootSearch` in `root.s`).
+
 `gen.s`, `struct.s`, `tables.s` and `bench.s` are generated: edit `tools/gengen.py`, `tools/genstruct.py`,
 `tools/gentables.py` or `tools/genbench.py`, rerun them (`python3 tools/gengen.py | python3 tools/peephole.py - >
 gen.s`, the same for `genstruct.py > struct.s`; `python3 tools/gentables.py > tables.s`), then run

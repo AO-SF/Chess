@@ -820,6 +820,7 @@ skipeq r1 0
 jmp nodeTickDone
 mov r1 TickInterval
 store8 r0 r1
+call pollHook
 ; node limit: stop once nodes>=nodeLimit (both 32 bit, big endian)
 mov r0 nodeLimit
 load16 r1 r0
