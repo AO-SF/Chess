@@ -13,5 +13,8 @@ ab wCount 1
 ab bList 17
 ab bCount 1
 ab pvTable 72 ; pv.s: rows 0..PvPlies-1 of PvPlies, PvPlies-1, ... 1 moves
+; the front end's own arrays (FrontRamSize, FrontRam2Size: consts of the front end)
+ab frontRam FrontRamSize
+ab frontRam2 FrontRam2Size
 ; lineBuf comes last: the command loop puts the stack just after it, and the search starts the stack at it
-ab lineBuf LineBufSize
+ab lineBuf LineBufSize ; (LineBufSize: a const of the front end)

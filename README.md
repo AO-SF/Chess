@@ -2,11 +2,12 @@
 
 A UCI chess engine that runs inside [ArduinoOS](https://github.com/AO-SF/ArduinoOS) on an Arduino Mega 2560,
 written in the OS's own assembly language (interpreted by its VM), with a PC-side bridge so that chess GUIs can
-play it.
+play it, and `chessplay`, a full screen interface for playing it on the board's own terminal.
 
 ## Building
 
-`./build.sh` assembles `chess.s` into `./chess` (the engine) and `bench.s` into `./bench` (a VM timing benchmark),
+`./build.sh` assembles `chess.s` into `./chess` (the engine), `play.s` into `./chessplay` (the interface) and
+`bench.s` into `./bench` (a VM timing benchmark),
 using the assembler and library of an ArduinoOS checkout (`AOS`, default `/home/dan/Documents/Programming/ArduinoOS`,
 after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this script and installs them as
 `/usr/games/chess` and `/usr/games/chessbench`.
@@ -65,10 +66,32 @@ at the shell, filters out the prompt, echo and kernel log lines, rewrites positi
 (ArduinoOS a0b8bbe, within about 2% of the board), and the bridge keeps the engine's game clock itself, charging
 each move the time in the engine's final `info nodes N time T` line.
 
+## Playing it on the board
+
+`chessplay` plays against you on a VT100 terminal (the board's serial console, or telnet), 80x24: the board on
+the left (dark squares in reverse video, white pieces in capitals), and on the right the game, the engine's
+thinking (depth, score from white's point of view, principal variation) and the keys:
+
+- arrows (or i j k l) move the cursor `[ ]`; Enter or space picks a piece (`< >`) and then its destination
+  (a pawn reaching the last rank becomes a queen)
+- or type a move, e.g. `e2e4` or `e7e8n`, then Enter (Backspace corrects it)
+- `u` takes back your last move (and the engine's reply), `s` switches sides (the engine plays the side to
+  move: pressing it every move makes the engine play itself), `n` new game, `q` quit
+- `+`/`-` set the level: 1 and 2 search to depth 1 and 2, 3-6 think for up to 3, 10, 30 and 60 s a move (half
+  of that on average); the opening book is used at levels 3-6
+- any key while the engine thinks makes it move at once
+
+The game ends on mate, stalemate, the 50 move rule, a threefold repetition (within the last 8 plies) or too
+little material. The game's moves are kept for taking back (up to 128 plies; after that the game goes on
+without it). It is the same engine (`core.s`), built with this front end instead of the UCI one; it uses up to
+1600 bytes of RAM for the search (the UCI engine's RamLimit option, 1500 by default there).
+
 ## Tests
 
 - `tests/run` - all of the regression tests below that check something (build, perft, state, interface), plus
   a short bench; `PY=` a python with python-chess
+- `tests/play.py` - the interface in the emulator: typed and cursor moves, an illegal move, taking back, a new
+  game, switching sides, and two games of the engine against itself to the end, checked with python-chess
 - `tests/state.py` - the search leaves the position unchanged, and the incrementally kept state matches a fresh
   setup from a FEN, for random positions
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator

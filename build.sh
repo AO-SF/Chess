@@ -1,19 +1,23 @@
 #!/bin/bash
-# Assembles the engine (chess.s -> ./chess) and the VM benchmark (bench.s -> ./bench) with the ArduinoOS
+# Assembles the engine (chess.s -> ./chess), the curses interface (play.s -> ./chessplay) and the VM benchmark
+# (bench.s -> ./bench) with the ArduinoOS
 # repo's assembler and library. Set AOS to the ArduinoOS checkout if it is not at the default location
 # (it needs 'make pc' run there).
 set -e
 cd "$(dirname "$0")"
 AOS="${AOS:-/home/dan/Documents/Programming/ArduinoOS}"
-for prog in chess bench; do
-	[ -f "$prog.s" ] || continue
-	out=$("$AOS/bin/aosf-asm" --verbose -I"$AOS/src/userspace/bin" "$prog.s" "$prog" 2>&1) || { echo "$out" | grep -v '^\s'; exit 1; }
+for pair in chess:chess chessplay:play bench:bench; do
+	prog=${pair%%:*}; src=${pair#*:}.s
+	[ -f "$src" ] || continue
+	out=$("$AOS/bin/aosf-asm" --verbose -I"$AOS/src/userspace/bin" "$src" "$prog" 2>&1) || { echo "$out" | grep -v '^\s'; exit 1; }
 	# the engine's board must be at 0x8100 (see layout.s)
-	if [ "$prog" = chess ]; then
+	if [ "$prog" != bench ]; then
 		at=$(echo "$out" | grep -o 'symbol=board, ramOffset=[0-9A-F]*' | sed 's/.*=//')
 		if [ "$at" != 8100 ]; then
-			echo "error: board at 0x$at, not 0x8100: change ramPad in layout.s by $((0x8100 - 0x$at))"; exit 1
+			echo "error: $prog: board at 0x$at, not 0x8100: change RamPad in $src by $((0x8100 - 0x$at))"; exit 1
 		fi
+	fi
+	if [ "$prog" = chess ]; then
 		# nothing may follow lineBuf: the command loop's stack starts right after it (a library's variables
 		# land there if its file is only pulled in by another library's requireend: requireend it in chess.s)
 		lb=$(echo "$out" | grep -o 'symbol=lineBuf, ramOffset=[0-9A-F]*' | sed 's/.*=//')
