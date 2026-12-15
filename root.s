@@ -299,67 +299,6 @@ mov r0 0
 store8 hashOff r0
 jmp reportFinished
 
-; bookMove() - r0=a move from the opening book (book.s) for the position (hashKey), from<<8|to without flags, or
-; 0 if there's none. With several, picks one by the clock's low bits. Clobbers r0-r5.
-label bookMove
-load16 r4 hashKey
-; binary search for the first entry with key>=hashKey: in [r1,r2)
-mov r1 0
-mov r2 BookSize
-label bookMoveSearch
-skiplt r1 r2
-jmp bookMoveFound
-add r3 r1 r2
-shr r3 r3 1
-shl r5 r3 1
-mov r0 bookKeys
-add r5 r5 r0
-load16 r5 r5
-skiplt r5 r4
-jmp bookMoveHigh
-inc r3
-mov r1 r3
-jmp bookMoveSearch
-label bookMoveHigh
-mov r2 r3
-jmp bookMoveSearch
-; count the entries with the key: [r1,r2)
-label bookMoveFound
-mov r2 r1
-label bookMoveCount
-mov r5 BookSize
-skiplt r2 r5
-jmp bookMoveCounted
-shl r5 r2 1
-mov r0 bookKeys
-add r5 r5 r0
-load16 r5 r5
-skipeq r5 r4
-jmp bookMoveCounted
-inc r2
-jmp bookMoveCount
-label bookMoveCounted
-sub r2 r2 r1
-mov r0 0
-skipneq r2 0
-ret
-; entry r1+(time mod count)
-push16 r1
-push16 r2
-mov r0 SyscallIdTimeMonotonic16ms
-syscall
-pop16 r2
-pop16 r1
-div r3 r0 r2
-mul r3 r3 r2
-sub r0 r0 r3
-add r1 r1 r0
-shl r1 r1 1
-mov r0 bookMoves
-add r1 r1 r0
-load16 r0 r1
-ret
-
 ; setRamLimit(r0=bytes) - sets ramLimit from the RamLimit option (clamped to RamMin-RamMax)
 label setRamLimit
 mov r1 RamMin

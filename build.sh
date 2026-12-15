@@ -29,7 +29,7 @@ for pair in chess:chess chessplay:play bench:bench; do
 	fi
 	# The assembler merges a db/dw line into another holding the same bytes: fatal for a table spread over
 	# several lines, which must stay contiguous
-	if echo "$out" | grep -E '^MERGE (evalTable|castleMaskTable|pieceRankTable)'; then
+	if echo "$out" | grep -E '^MERGE (evalTable|evalBaseTable|castleMaskTable|pieceRankTable)'; then
 		echo "error: a table line was merged away (make its contents unique)"; exit 1
 	fi
 	echo "$prog: $(stat -c %s "$prog") bytes"

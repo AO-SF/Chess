@@ -6,10 +6,11 @@
 ; makeMove updates them along with the hash key. Callers save and restore them, with the castling rights and
 ; en passant square, around makeMove/unmakeMove (stateSave/stateRestore), so unmakeMove doesn't undo them.
 ;
-; evalTable (tables.s): for each piece type 1-6 a 512 byte block holding, for each colour c (0 white, 1 black)
-; and 0x88 square, the pair of words [middle game][end game] at offset c*32+sq*4. Both colours fit in the
-; one block because squares never use bit 3, so their 4 byte entries never use bit 5 of the offset, which
-; is where black's go. Black's values are negated (white's point of view).
+; A piece's value is its type's base value (evalBaseTable, tables.s), counted by phaseAdd/phaseSub when a piece
+; comes or goes (captures, promotions, setting up), plus its piece-square value, counted by pieceOn/pieceOff as
+; it moves: evalTable holds for each piece type 1-6 a 128 byte block, by 0x88 square, of bytes above the base,
+; the middle game's at sq and the end game's at sq+8 (in the 0x88 hole beside it), for white. Black's are
+; white's on the mirrored square (sq^0x70), negated (white's point of view).
 
 ; pieceOn(r0=piece, r1=square pointer) - adds the piece's values on the square to scoreMg/scoreEg and toggles
 ; it in the hash key (unless hashOff): for a piece arriving on a square. Preserves r1-r4.
@@ -51,40 +52,44 @@ jmp pieceOnOffEval ; B, R, Q
 skip0 r0
 jmp pieceOnOffStruct ; P, K (N has bit 0 set)
 label pieceOnOffEval
-; r0=address of the [mg][eg] entry in evalTable: evalTable+(type-1)*512+colour*32+sq*4
-and r2 r0 8; colour*8
-and r0 r0 7
-shl r0 r0 7; type*128
-add r0 r0 r2
-add r0 r0 r1 ; +0x8100+sq
-shl r0 r0 2; *4: type*512+colour*32+sq*4 (+0x20400, which wraps to 0x400)
+; r2=address of the middle game byte: evalTable+(type-1)*128+sq (black: the mirrored square, and the opposite
+; sign)
+and r2 r1 119
+skip3 r0
+jmp pieceOnOffWhite
+xor r2 r2 112
+xor r3 r3 1
+label pieceOnOffWhite
+and r5 r0 7
+shl r5 r5 7
+add r2 r2 r5
 load16 r5 evalBase
-add r0 r0 r5
+add r2 r2 r5
 ; add (or subtract) the values
 skipeq r3 0
 jmp pieceOnOffSub
-load16 r2 r0 ; mg
+load8 r0 r2 ; mg
 load16 r5 scoreMg
-add r2 r2 r5
-store16 scoreMg r2
-inc2 r0
-load16 r2 r0 ; eg
+add r0 r0 r5
+store16 scoreMg r0
+inc8 r2
+load8 r0 r2 ; eg
 load16 r5 scoreEg
-add r2 r2 r5
-store16 scoreEg r2
+add r0 r0 r5
+store16 scoreEg r0
 pop16 r2
 pop16 r3
 ret
 label pieceOnOffSub
-load16 r2 r0 ; mg
+load8 r0 r2 ; mg
 load16 r5 scoreMg
-sub r2 r5 r2
-store16 scoreMg r2
-inc2 r0
-load16 r2 r0 ; eg
+sub r0 r5 r0
+store16 scoreMg r0
+inc8 r2
+load8 r0 r2 ; eg
 load16 r5 scoreEg
-sub r2 r5 r2
-store16 scoreEg r2
+sub r0 r5 r0
+store16 scoreEg r0
 pop16 r2
 pop16 r3
 ret
@@ -128,31 +133,61 @@ skipneq r5 0
 jmp pawnToggle
 ret
 
-; phaseAdd(r0=piece) / phaseSub(r0=piece) - phase+=/-= the piece's phase weight. Only use r0 and r5.
+; phaseAdd(r0=piece) / phaseSub(r0=piece) - a piece comes / goes: phase+=/-= its phase weight, and the score
+; +=/-= its base value (see the top; both tables are indexed by piece&15, black's base values negated).
+; Preserves r1-r4.
 label phaseAdd
-and r0 r0 7
+push16 r2
+and r0 r0 15
 mov r5 phaseTable
+add r5 r5 r0
+load8 r5 r5
+load8 r2 phase
+add r2 r2 r5
+store8 phase r2
+shl r0 r0 2
+mov r5 evalBaseTable
 add r0 r0 r5
-load8 r0 r0
-load8 r5 phase
-add r0 r5 r0
-store8 phase r0
+load16 r2 r0 ; mg
+load16 r5 scoreMg
+add r2 r5 r2
+store16 scoreMg r2
+inc2 r0
+load16 r2 r0 ; eg
+load16 r5 scoreEg
+add r2 r5 r2
+store16 scoreEg r2
+pop16 r2
 ret
 label phaseSub
-and r0 r0 7
+push16 r2
+and r0 r0 15
 mov r5 phaseTable
+add r5 r5 r0
+load8 r5 r5
+load8 r2 phase
+sub r2 r2 r5
+store8 phase r2
+shl r0 r0 2
+mov r5 evalBaseTable
 add r0 r0 r5
-load8 r0 r0
-load8 r5 phase
-sub r0 r5 r0
-store8 phase r0
+load16 r2 r0 ; mg
+load16 r5 scoreMg
+sub r2 r5 r2
+store16 scoreMg r2
+inc2 r0
+load16 r2 r0 ; eg
+load16 r5 scoreEg
+sub r2 r5 r2
+store16 scoreEg r2
+pop16 r2
 ret
 
 aw hashKey 1
 aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
 aw structEg 1
 ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
-aw evalBase 1 ; evalTable-1536, set at startup: the base for pieceOnOffEval's address (no label arithmetic)
+aw evalBase 1 ; evalTable-128, set at startup: the base for pieceOnOffEval's address (no label arithmetic)
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 
@@ -268,6 +303,8 @@ load16 r1 mkTo
 store8 r1 r3
 load8 r0 mkPiece
 call pieceOff
+load8 r0 mkPiece
+call phaseSub
 mov r0 r3
 call pieceOn
 mov r0 r3
@@ -288,6 +325,8 @@ inc32 r1
 dec16 r1
 load8 r0 r1
 call pieceOff
+load8 r0 r1
+call phaseSub
 mov r0 r1
 call listRemove
 shl r0 r0 8

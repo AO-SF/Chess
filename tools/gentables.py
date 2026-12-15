@@ -140,20 +140,28 @@ def main():
 		tempo = 0
 		out.append('; values from the simplified evaluation function tables')
 	out.append('const EvalTempo %d ; bonus for the side to move' % tempo)
-	table = [0] * (6 * 256)  # words
+	# evalTable: for each piece type 1-6 a 128 byte block, by 0x88 square (white's; black's is the mirrored
+	# square, sq^0x70): the middle game value at sq and the end game value at sq+8 (in the 0x88 hole beside it),
+	# each as a byte above the type's base value (evalBaseTable). A type's values span less than 256, except the
+	# middle game knight's (272), whose lowest values (the corners) are raised to fit.
+	table = [0] * (6 * 128)
+	bases = [0, 0] * 8
 	for letter, t in TYPES.items():
-		for colour in (0, 1):
+		for k, vals in ((0, mg[letter]), (1, eg[letter])):
+			v = [round(x) for x in vals]
+			base = max(min(v), max(v) - 255)
+			bases[t * 2 + k] = base
 			for i in range(64):
 				file, rank = i % 8, i // 8
-				if colour == 0:
-					sq, sign = rank * 16 + file, 1
-				else:
-					sq, sign = (7 - rank) * 16 + file, -1
-				base = (t - 1) * 256 + colour * 16 + sq * 2
-				table[base] = sign * round(mg[letter][i])
-				table[base + 1] = sign * round(eg[letter][i])
-	out.append(emit_words('evalTable', table))
-	out.append('db phaseTable 0,1,2,4,0,1,0,0')
+				table[(t - 1) * 128 + rank * 16 + file + 8 * k] = min(max(v[i] - base, 0), 255)
+	out.append(emit_bytes('evalTable', table))
+	# evalBaseTable: [mg][eg] words by piece&15 (white 1-6, black 9-14, negated); phaseTable: phase weights likewise
+	full = []
+	for i in range(16):
+		t, sign = i & 7, (-1 if i & 8 else 1)
+		full += [(sign * bases[t * 2]) & 0xFFFF, (sign * bases[t * 2 + 1]) & 0xFFFF]
+	out.append('dw evalBaseTable ' + ','.join(str(b) for b in full))
+	out.append('db phaseTable 0,1,2,4,0,1,0,0,0,1,2,4,0,1,0,0')
 
 	# castling rights bits: 1 white king side, 2 white queen side, 4 black king side, 8 black queen side
 	cm = [15] * 128

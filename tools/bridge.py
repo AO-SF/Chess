@@ -175,6 +175,8 @@ def main():
 	ap.add_argument('--boot-wait', type=float, default=15)
 	ap.add_argument('--log', help='append the traffic to this file')
 	ap.add_argument('--board-clock', action='store_true', help='(--emu) run aosf-emu with its board-speed clock')
+	ap.add_argument('--book', default=os.path.join(ROOT, 'book.bin'),
+		help='(--emu) the opening book file given to the engine (on the board it is read from the SD card)')
 	ap.add_argument('--tc', help='keep a game clock in engine time: BASE+INC in seconds, e.g. 300+3')
 	ap.add_argument('--flags', help='append a line to this file for each flag fall (with --tc)')
 	ARGS = ap.parse_args()
@@ -196,7 +198,7 @@ def main():
 		command = ARGS.command or '/media/chess'
 	else:
 		conn = ProcConn([os.path.join(AOS, 'bin/aosf-emu')] + (['--board-clock'] if ARGS.board_clock else []) +
-			[os.path.abspath(ARGS.engine)])
+			[os.path.abspath(ARGS.engine)] + ([os.path.abspath(ARGS.book)] if ARGS.book else []))
 		shell = False
 		command = None
 	conn.start()
