@@ -7,7 +7,7 @@
 # hash of the position (read from its 'd' command, so the two always agree), move is from<<8|to in 0x88 squares.
 # Needs python-chess.
 # Usage: tools/genbook.py ENGINE [--entries N] [--time S] [--margin CP] [--breadth N,N,...] [--maxply N] [--workers N]
-#   (writes book.bin, which goes on the board's SD card as /media/sd/extras/chessbook: see book.s)
+#   (writes book.bin, which goes on the board's SD card as /media/sd/extras/chessbk.bin: see book.s)
 
 import argparse, heapq, os, queue, subprocess, sys, threading
 from concurrent.futures import ThreadPoolExecutor
@@ -96,8 +96,13 @@ for epd, key in zip(epds, keys):
 entries = sorted(entries)
 print('%d positions, %d entries, %d key clashes' % (len(epds), len(entries), clashes), file=sys.stderr)
 
-# book.bin: 4 byte entries, [key][move], big endian, sorted by key (see book.s)
+# book.bin (see book.s): an index of 32 words, the first key of each block of 32 entries (65535 past the last),
+# then the 4 byte entries, [key][move], big endian, sorted by key
+assert len(entries) <= 1024
 with open(os.path.join(root, 'book.bin'), 'wb') as f:
+	index = [entries[i][0] for i in range(0, len(entries), 32)]
+	for k in index + [65535] * (32 - len(index)):
+		f.write(k.to_bytes(2, 'big'))
 	for k, m in entries:
 		f.write(k.to_bytes(2, 'big') + m.to_bytes(2, 'big'))
 print('wrote book.bin: %d moves for %d positions, chosen by %s at %g s a position, within %d cp of the best' % (
