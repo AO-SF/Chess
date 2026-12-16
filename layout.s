@@ -12,7 +12,8 @@ ab wList 17
 ab wCount 1
 ab bList 17
 ab bCount 1
-aw bookCount 1 ; book.s: entries in the book file (0: no book)
+aw bookSize 1 ; book.s: entries in the book file (0: no book)
+aw bookCount 1 ; the entries probed: bookSize, or 0 once the game has left the book
 ab bookFd 1
 ab pvTable 72 ; pv.s: rows 0..PvPlies-1 of PvPlies, PvPlies-1, ... 1 moves
 ; the front end's own arrays (FrontRamSize, FrontRam2Size: consts of the front end)

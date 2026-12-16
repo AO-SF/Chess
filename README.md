@@ -141,8 +141,8 @@ without it). It is the same engine (`core.s`), built with this front end instead
   moves within 30 cp of the best (3 at plies 0-1, 2 at plies 2-5, then 1), heaviest lines first, so the main lines
   run to about move 6-12. Entries are 4 bytes, (16 bit position key, move) big endian, sorted by key, after an
   index of each 32-entry block's first key: a probe is two reads (the index, then two blocks), as each read of
-  the SD card takes ~0.1 s on the board (`book.s`); chessplay stops probing once a search finds no book move,
-  until a new game or a takeback. Only searches with a time limit use it (not `go
+  the SD card takes ~0.1 s on the board (a probe ~0.35 s, `book.s`). Once a position isn't in the book, probing
+  stops until `ucinewgame` (chessplay: a new game or a takeback), so moves out of the book don't pay for it. Only searches with a time limit use it (not `go
   depth`/`nodes`/`infinite`, so tests and benchmarks are unchanged); the move is played if it's legal (guarding
   against key clashes), picked at random by the clock among the position's book moves, and reported as `info
   string book`. Regenerate with e.g. `tools/genbook.py PATH/TO/stockfish` (needs python-chess and a built `chess`,

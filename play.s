@@ -21,7 +21,7 @@ require core.s
 
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 10 ; see layout.s
+const RamPad 14 ; see layout.s
 const MaxPlies 128
 const OutBufSize 64
 const FrontRamSize 256 ; frontRam: the game's moves (2*MaxPlies bytes)
@@ -53,9 +53,6 @@ aw turnStart 1 ; when the side to move started (seconds)
 aw scanPtr 1 ; legal move scans
 aw scanBase 1
 aw lastMove 1 ; the last move played (0 at the start)
-aw playBookCount 1 ; the book's size (bookCount, which engineMove sets to 0 once the game has left the book)
-ab bookOut 1 ; the game has left the book (a search with a time limit found no book move)
-ab bookUsed 1 ; this search's move came from the book
 
 db titleStr 'ArduinoOS chess',0
 db youWhiteStr 'You play white',0
@@ -100,8 +97,6 @@ inc2 r6
 call coreInit
 mov r0 PlayRamLimit
 call setRamLimit
-load16 r0 bookCount
-store16 playBookCount r0
 ; Interrupt (ctrl+c) handler, so that the terminal is restored
 mov r0 SyscallIdRegisterSignalHandler
 mov r1 SignalIdInterrupt
@@ -216,10 +211,10 @@ push16 r0
 mov r0 startposFen
 call fenParse
 call histReset
+call bookReset
 pop16 r2
 mov r0 0
 store16 lastMove r0
-store8 bookOut r0
 store8 plyCount r0
 store8 halfMoves r0
 store8 gameOver r0
@@ -453,23 +448,7 @@ mov r1 0
 store16 r0 r1
 inc2 r0
 store16 r0 r1
-; the book (a read of the SD card, ~0.2 s on the board), until a search finds no move in it
-store8 bookUsed r1
-load16 r0 playBookCount
-load8 r1 bookOut
-skipeq r1 0
-mov r0 0
-store16 bookCount r0
 call rootSearch
-load16 r0 timeLimit
-skipneq r0 0
-jmp engineMoveBookDone ; (the book is only used with a time limit)
-load8 r0 bookUsed
-skipeq r0 0
-jmp engineMoveBookDone
-mov r0 1
-store8 bookOut r0
-label engineMoveBookDone
 mov r6 lineBuf
 inc2 r6
 call chargeClock
@@ -489,8 +468,6 @@ jmp mainLoop
 
 ; the search's reports (see rootSearch)
 label reportBook
-mov r0 1
-store8 bookUsed r0
 mov r0 PanelX
 mov r1 7
 call outMoveTo

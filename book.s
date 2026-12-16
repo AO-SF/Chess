@@ -7,6 +7,8 @@
 ; A probe reads the index, then the two blocks that can hold the position's entries (the last block starting
 ; below its key, and the next): two reads, as each read of the SD card costs ~0.1 s on the board. Both go above
 ; the stack (BookIndexSize, then 2*BookBlock*BookEntry bytes), which has room at the search's root.
+; Once a position isn't in the book, the game has left it: probing stops (bookCount=0) until bookReset (a new
+; game, or chessplay's takeback), so moves out of the book don't pay for the reads.
 
 const BookEntry 4
 const BookBlock 32
@@ -29,6 +31,7 @@ mov r0 SyscallIdGetFileLen
 syscall
 sub r0 r0 BookIndexSize
 shr r0 r0 2
+store16 bookSize r0
 store16 bookCount r0
 pop16 r1
 mov r0 SyscallIdOpen
@@ -38,7 +41,14 @@ store8 bookFd r0
 skipeq r0 0
 ret
 mov r0 0
-store16 bookCount r0 ; (no file)
+store16 bookSize r0 ; (no file)
+store16 bookCount r0
+ret
+
+; bookReset() - a new game (or a takeback): the book is probed again
+label bookReset
+load16 r0 bookSize
+store16 bookCount r0
 ret
 
 ; bookRead(r2=offset, r3=buffer, r4=length) - reads from the book file; returns r0=bytes read
@@ -103,8 +113,11 @@ dec r0
 jmp bookMoveScan
 label bookMoveScanned
 mov r0 0
-skipneq r2 0
+skipeq r2 0
+jmp bookMovePick
+store16 bookCount r0 ; not in the book: stop probing (r0=0)
 ret
+label bookMovePick
 ; entry r1+4*(time mod count)
 push16 r1
 push16 r2

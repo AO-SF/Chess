@@ -67,9 +67,14 @@ mov r0 echoOff
 mov r1 0
 store8 r0 r1
 
+; ucinewgame: the opening book is probed again (see book.s)
+label commandNewGame
+call bookReset
+jmp commandLoop
+
 ; Command loop: read a line, find its first word in commandTable and jump to the handler, which is entered
 ; with r0 pointing after the word (and any spaces) and returns to commandLoop with a jmp.
-dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandLoop, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
+dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandNewGame, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
 label commandLoop
 ; the stack starts afresh above the line buffer for each command
 mov r6 lineBuf
