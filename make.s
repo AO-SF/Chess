@@ -72,8 +72,7 @@ load8 r0 r2 ; mg
 load16 r5 scoreMg
 add r0 r0 r5
 store16 scoreMg r0
-inc8 r2
-load8 r0 r2 ; eg
+load8step r0 r2 8 ; eg
 load16 r5 scoreEg
 add r0 r0 r5
 store16 scoreEg r0
@@ -85,8 +84,7 @@ load8 r0 r2 ; mg
 load16 r5 scoreMg
 sub r0 r5 r0
 store16 scoreMg r0
-inc8 r2
-load8 r0 r2 ; eg
+load8step r0 r2 8 ; eg
 load16 r5 scoreEg
 sub r0 r5 r0
 store16 scoreEg r0
@@ -322,8 +320,7 @@ load16 r1 mkTo
 load8 r0 mkPiece
 skip5 r0
 inc32 r1
-dec16 r1
-load8 r0 r1
+load8step r0 r1 -16
 call pieceOff
 load8 r0 r1
 call phaseSub

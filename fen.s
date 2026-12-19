@@ -92,8 +92,7 @@ load8 r2 r0
 skipge r2 'a'
 jmp fenParseEpDone
 sub r2 r2 'a'
-inc r0
-load8 r3 r0
+load8step r3 r0 1
 sub r3 r3 '1'
 mov r4 4
 shl r3 r3 r4

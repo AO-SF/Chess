@@ -12,6 +12,9 @@
 #   mov rT C   / op rD rA rT    ->  op rD rA C        (C 0-255)
 #   mov rT var / load8 rD rT    ->  load8 rD var      (also load16; var: an ab/aw variable)
 #   mov rT var / store8 rT rV   ->  store8 var rV     (also store16)
+# 8 bit loads with an offset (ArduinoOS 2a01881; offsets -64..63):
+#   mov rX rY / incN rX / load8 rD rX  ->  load8 rD rY N        (decN: -N; rX not needed afterwards, or rX is rD)
+#   incN rX / load8 rD rX              ->  load8step rD rX N    (rX += N, then rD = [rX]: always the same)
 #
 # "Not needed" comes from a liveness analysis over all of the engine's files (both front ends), following jumps, skips and
 # fall-through. Calls and returns are interprocedural: a call reads what the callee reads before writing it,
@@ -78,6 +81,8 @@ def effect(t):
 		return {x for x in a[1:] if isreg(x)}, {a[0]}
 	if op in ('load8', 'load16'):
 		return ({a[1]} if isreg(a[1]) else set()), {a[0]}
+	if op == 'load8step':
+		return {a[1]}, {a[0], a[1]} if a[0] == a[1] else {a[0]}
 	if op in ('store8', 'store16', 'push16', 'push8'):
 		return regs, set()
 	if op in ('pop16', 'pop8'):
@@ -273,24 +278,71 @@ def findMovFold(lines, T, live, consts, ramvars):
 			found.append((i, j, new))
 	return found
 
+def stepOf(t):
+	# incN/decN rX -> (rX, signed step), else None
+	m = re.fullmatch(r'(inc|dec)(\d*)', t[0]) if t else None
+	if not m or len(t) != 2 or not isreg(t[1]):
+		return None
+	n = int(m.group(2) or 1)
+	return t[1], (n if m.group(1) == 'inc' else -n)
+
+def findOffsetLoad(lines, T, live):
+	found = []
+	for i, t in enumerate(T):
+		if not t or t[0] != 'mov' or len(t) != 3 or not isreg(t[1]) or not isreg(t[2]) or 'r7' in t[1:]:
+			continue
+		j = nextLine(lines, T, i)
+		k = nextLine(lines, T, j) if j is not None else None
+		if k is None or prevSkipped(lines, T, i):
+			continue
+		rX, rY = t[1], t[2]
+		st, u = stepOf(T[j]), T[k]
+		if not st or st[0] != rX or rX == rY or not -64 <= st[1] <= 63:
+			continue
+		if u[0] != 'load8' or len(u) != 3 or u[2] != rX:
+			continue
+		if u[1] != rX and rX in live[k]:
+			continue
+		found.append((i, [j, k], 'load8 %s %s %d' % (u[1], rY, st[1])))
+	return found
+
+def findStepLoad(lines, T):
+	found = []
+	for i, t in enumerate(T):
+		st = stepOf(t)
+		if not st or not -64 <= st[1] <= 63 or st[0] == 'r7':
+			continue
+		j = nextLine(lines, T, i)
+		if j is None or prevSkipped(lines, T, i):
+			continue
+		u = T[j]
+		if u[0] != 'load8' or len(u) != 3 or u[2] != st[0]:
+			continue
+		found.append((i, [j], 'load8step %s %s %d' % (u[1], st[0], st[1])))
+	return found
+
 def apply(texts, lines, offsets, found):
 	out = [list(ls) for ls in texts]
 	drop = {}
 	used = set()
-	for i, j, new in found:
-		if i in used or j in used:
+	count = 0
+	for i, js, new in found:
+		js = js if isinstance(js, list) else [js]
+		if i in used or used & set(js):
 			continue
-		used |= {i, j}
+		used |= {i, *js}
+		count += 1
 		fi = lines[i][0]
-		li, lj = i - offsets[fi], j - offsets[fi]
-		c1 = out[fi][li].split(';', 1)
-		c2 = out[fi][lj].split(';', 1)
-		comment = (' ;' + c2[1].rstrip('\n')) if len(c2) > 1 else ((' ;' + c1[1].rstrip('\n')) if len(c1) > 1 else '')
+		li = i - offsets[fi]
+		comments = [c.split(';', 1)[1].rstrip('\n') for c in [out[fi][j - offsets[fi]] for j in reversed(js)] + [out[fi][li]]
+			if ';' in c]
+		comment = (' ;' + comments[0]) if comments else ''
 		out[fi][li] = new + comment + '\n'
-		drop.setdefault(fi, set()).add(lj)
+		for j in js:
+			drop.setdefault(fi, set()).add(j - offsets[fi])
 	for fi, ds in drop.items():
 		out[fi] = [l for k, l in enumerate(out[fi]) if k not in ds]
-	return out, len(used) // 2
+	return out, count
 
 def assemble():
 	# every program built from these files (the front ends)
@@ -318,7 +370,7 @@ def main():
 			elif len(t) >= 2 and t[0] in ('ab', 'aw'):
 				ramvars.add(t[1])
 	exclude = set()  # (file index, new instruction text, line text before) of conversions the assembler rejected
-	totals = {'cmp/skip': 0, 'mov fold': 0}
+	totals = {'cmp/skip': 0, 'mov fold': 0, 'offset load': 0, 'step load': 0}
 	for rnd in range(50):
 		lines = [(fi, l) for fi, ls in enumerate(texts) for l in ls]
 		offsets, start = [], 0
@@ -326,13 +378,20 @@ def main():
 			offsets.append(start)
 			start += len(ls)
 		live, T = liveness(lines)
+		last = lambda f: f[1][-1] if isinstance(f[1], list) else f[1]
 		ok = lambda found: [f for f in found
-			if (lines[f[0]][0], f[2], lines[f[1] + 1][1] if f[1] + 1 < len(lines) else '') not in exclude]
+			if (lines[f[0]][0], f[2], lines[last(f) + 1][1] if last(f) + 1 < len(lines) else '') not in exclude]
 		kind = 'cmp/skip'
 		found = ok(findCmpSkip(lines, T, live, consts))
 		if not found:
 			kind = 'mov fold'
 			found = ok(findMovFold(lines, T, live, consts, ramvars))
+		if not found:
+			kind = 'offset load'
+			found = ok(findOffsetLoad(lines, T, live))
+		if not found:
+			kind = 'step load'
+			found = ok(findStepLoad(lines, T))
 		if not found:
 			break
 		out, n = apply(texts, lines, offsets, found)
@@ -366,6 +425,7 @@ def main():
 	code, msg = assemble()
 	if code != 0:
 		sys.exit('assembler failed at the end:\n' + msg)
-	print('compare-and-skip: %d, mov folded: %d' % (totals['cmp/skip'], totals['mov fold']), file=sys.stderr)
+	print('compare-and-skip: %d, mov folded: %d, offset loads: %d, step loads: %d' % (totals['cmp/skip'],
+		totals['mov fold'], totals['offset load'], totals['step load']), file=sys.stderr)
 
 main()

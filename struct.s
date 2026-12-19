@@ -55,8 +55,7 @@ skipneq r0 7
 jmp structWShieldDone
 mov r5 pm0
 add r2 r0 r5
-inc r2 ; the mask 1 rank ahead of the king
-load8 r0 r2
+load8step r0 r2 1 ; the mask 1 rank ahead of the king
 and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5
@@ -211,8 +210,7 @@ skipneq r0 0
 jmp structBShieldDone
 mov r5 pm8
 add r2 r0 r5
-dec r2 ; the mask 1 rank ahead of the king
-load8 r0 r2
+load8step r0 r2 -1 ; the mask 1 rank ahead of the king
 and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5

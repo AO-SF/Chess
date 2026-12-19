@@ -82,8 +82,7 @@ and r0 r4 r0
 skipeq r0 0
 jmp moveFromStrFail
 ; promotion letter -> flags
-inc2 r1
-load8 r1 r1
+load8step r1 r1 2
 mov r3 0
 skipneq r1 'q'
 mov r3 2056
@@ -146,8 +145,7 @@ load8 r1 r0
 sub r1 r1 'a'
 skiplt r1 8
 jmp strToSqBad
-inc r0
-load8 r2 r0
+load8step r2 r0 1
 sub r2 r2 '1'
 skiplt r2 8
 jmp strToSqBad

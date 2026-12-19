@@ -63,8 +63,7 @@ mov r2 wList
 skip5 r1
 mov r2 bList
 mov r3 r2
-inc17 r3
-load8 r5 r3 ; index
+load8step r5 r3 17 ; index
 push16 r5
 inc r5
 store8 r3 r5
@@ -132,13 +131,10 @@ mov r2 wList
 skip5 r1
 mov r2 bList
 mov r3 r2
-inc17 r3
-load8 r4 r3
+load8step r4 r3 17
 dec r4
 store8 r3 r4 ; count--, r4=last index
-mov r1 r0
-inc8 r1
-load8 r1 r1 ; r1=index
+load8 r1 r0 8 ; r1=index
 add r3 r2 r4
 load8 r5 r3 ; r5=last square
 add r0 r2 r1
@@ -161,8 +157,7 @@ mov r3 wList
 skip5 r2
 mov r3 bList
 mov r2 r3
-inc17 r2
-load8 r4 r2 ; r4=last=count
+load8step r4 r2 17 ; r4=last=count
 inc r4
 store8 r2 r4
 dec r4
@@ -186,9 +181,7 @@ ret
 
 ; listMoveSq(r0=from pointer, r1=to pointer, r2=list) - the list entry for the piece on from now says to
 label listMoveSq
-mov r3 r0
-inc8 r3
-load8 r3 r3
+load8 r3 r0 8
 mov r4 r1
 inc8 r4
 store8 r4 r3
