@@ -14,21 +14,19 @@ mov r3 0
 label pickBestLoop
 load16 r4 r0
 and r1 r4 119
-mov r5 BoardBase
-or r1 r1 r5
-load8 r1 r1
-mov r5 pieceRankTable
-add r1 r1 r5
-load8 r1 r1
-shl r1 r1 4
 shr r4 r4 8
 and r4 r4 119
 mov r5 BoardBase
+or r1 r1 r5
 or r4 r4 r5
-load8 r4 r4
+load8 r1 r1 ; victim
+load8 r4 r4 ; attacker
 mov r5 pieceRankTable
+add r1 r1 r5
 add r4 r4 r5
+load8 r1 r1
 load8 r4 r4
+shl r1 r1 4
 sub r1 r1 r4
 skipgt r1 r3
 jmp pickBestNext
