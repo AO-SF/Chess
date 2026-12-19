@@ -179,6 +179,9 @@ Time management was tuned the same way (board time, 1000 games a match): a budge
 at 120+1 and +58 +/- 28 at 600+5 (400 games). Starting iterations later loses time on ones that seldom finish. An iteration already running may then go on to 1.5 times the
 budget (at most half the time left): +29 +/- 15 at 120+1 and +22 +/- 25 at 600+5. With go movetime there is no
 soft limit (no time to save).
+Re-checked after the 1.32x faster VM (ArduinoOS 0e778f8, board clock re-timed in 51d542d), 1000 games each at
+120+1 against /15 and a quarter: /12 -13 +/- 16, /20 -13 +/- 17, a soft limit of a third -2 +/- 15, a half
+-23 +/- 17. A uniformly faster VM makes every iteration cheaper by the same factor, so the best fractions stay put.
 
 The pruning was re-tested the same way, each feature switched off in turn against the full engine (1000 games at
 120+1, normalised Elo of the version without it): delta pruning -62 +/- 22, reverse futility -17, futility -6,
