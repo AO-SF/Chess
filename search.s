@@ -139,8 +139,9 @@ add r0 r1 r0 ; mated: -Mate+ply
 ret
 
 ; hasLegalMove() - returns r0=1 if the side to move (in check: no castling) has a legal move, else 0. Generates
-; the moves above the stack and tries them until one is legal. Uses pbCur/pbEnd (pickBest's, idle here) for the
-; cursor and the list's end, and genRet (free once the moves are generated) for its start. Clobbers r0-r5.
+; the moves above the stack and tries them until one is legal. There is no spare RAM for variables of its own, so it
+; borrows three that are unused at this point: pickBest's pbCur and pbEnd hold the cursor and the list's end, and
+; genRet (only needed while moves are being generated) holds the list's start. Clobbers r0-r5.
 label hasLegalMove
 mov r0 1
 store8 inCheck r0
