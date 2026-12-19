@@ -41,8 +41,29 @@ const DeltaMargin 50
 
 ; qsearch(r0=alpha, r1=beta) - returns r0=score: captures only, with the static evaluation as a lower bound
 ; ("stand pat"). It builds the same frame as search, with stage 2 (captures only), then shares search's move
-; loop.
+; loop. At the horizon (the first qsearch ply, below a full-width node) it tests for check, and in check
+; with no legal move returns mate, so that a mate in 1 at the horizon is seen (standing pat misses it).
+; Otherwise it stands pat even in check, as before. Deeper qsearch nodes don't test, and searching the
+; evasions full width instead cost far more than it found (-84 +/- 40 Elo at 120+1, with the test at every node).
 label qsearch
+load16 r4 fp
+skipneq r4 0
+jmp qsearchHorizon ; a root move's child
+mov r5 r4
+inc16 r5
+load16 r5 r5 ; the parent's stage
+skipneq r5 2
+jmp qsearchNotInCheck ; the parent is a qsearch node
+label qsearchHorizon
+push16 r0
+push16 r1
+call sideInCheck
+mov r3 r0
+pop16 r1
+pop16 r0
+skipeq r3 0
+jmp qsearchInCheck
+label qsearchNotInCheck
 call nodeTick
 push16 r0
 call evaluate
@@ -99,6 +120,67 @@ store16 r4 r6
 jmp searchNext
 label qsearchStandPat
 mov r0 r2
+ret
+label qsearchInCheck
+load16 r3 ramLimit
+skiplt r6 r3
+jmp qsearchNotInCheck ; (no room for the move list: don't test)
+push16 r0
+push16 r1
+call hasLegalMove
+mov r3 r0
+pop16 r1
+pop16 r0
+skipeq r3 0
+jmp qsearchNotInCheck ; not mate: stand pat as usual
+load8 r0 ply
+mov r1 NegMate
+add r0 r1 r0 ; mated: -Mate+ply
+ret
+
+; hasLegalMove() - returns r0=1 if the side to move (in check: no castling) has a legal move, else 0. Generates
+; the moves above the stack and tries them until one is legal. Uses pbCur/pbEnd (pickBest's, idle here) for the
+; cursor and the list's end, and genRet (free once the moves are generated) for its start. Clobbers r0-r5.
+label hasLegalMove
+mov r0 1
+store8 inCheck r0
+store16 pbCur r6 ; the list's start
+call genCaps
+call genQuiets
+store16 pbEnd r6
+load16 r0 pbCur
+store16 genRet r0
+label hasLegalMoveLoop
+load16 r2 pbCur
+load16 r1 pbEnd
+skiplt r2 r1
+jmp hasLegalMoveNone
+load16 r4 r2
+inc2 r2
+store16 pbCur r2
+push16 r4 ; move (its slot then takes the result)
+call stateSave
+mov r0 r4
+call makeMove
+push16 r0 ; undo
+call moverInCheck
+mov r3 r0 ; 1: illegal
+pop16 r1 ; undo
+mov r2 r6
+dec16 r2 ; the move's slot, under the 7 saved words
+load16 r0 r2
+store16 r2 r3
+call unmakeMove
+call stateRestore
+pop16 r3 ; illegal?
+skipeq r3 0
+jmp hasLegalMoveLoop
+mov r0 1
+jmp hasLegalMoveDone
+label hasLegalMoveNone
+mov r0 0
+label hasLegalMoveDone
+load16 r6 genRet
 ret
 
 ; search(r0=alpha, r1=beta, r2=depth) - returns r0=score (fail soft)

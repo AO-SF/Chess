@@ -126,7 +126,7 @@ without it). It is the same engine (`core.s`), built with this front end instead
   are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
   and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
-- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim),
+- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim; at its first ply, a check test, returning mate when in check with no legal move),
   null move pruning, reverse futility and futility pruning, late move reductions, iterative deepening with
   the previous iteration's principal variation searched first, killer moves, MVV-LVA capture ordering, and
   repetition detection with a 16 bit hash (two rounds of multiply-xorshift of piece and square: one round
@@ -188,7 +188,12 @@ margin of 50 instead of 200 is +27 +/- 15 (2000 games) at 120+1 and +9 +/- 28 (6
 Skipping qsearch captures by a piece worth more than its victim when a pawn guards the victim (a cheap stand-in
 for SEE, 14% fewer nodes at bench depth 4) is +6 +/- 15 at 120+1 (2000 games) and +41 +/- 28 at 600+5 (600 games).
 Counting knight guards too was -8 and -2; using the test in the main search at depth 1 or 1-2, -5 and -3.
-Dropping the check extension is +26 +/- 15 at 120+1 (2000 games) and +20 +/- 28 at 600+5 (600 games). More LMR
+Dropping the check extension is +26 +/- 15 at 120+1 (2000 games) and +20 +/- 28 at 600+5 (600 games).
+Mate at the horizon: standing pat in check missed mates in 1 (a lichess game lost to a back-rank mate at depth 2).
+Testing for check at qsearch's first ply and returning mate when there is no legal move (`hasLegalMove`; 6-7% more
+instructions at bench depth 4-5) is +15 +/- 10 at 120+1 (2000 games) and -5 +/- 20 at 600+5 (600 games), so it is
+on. Searching the evasions full width instead (depth 1) cost 21-36% more instructions; with the check test at every
+qsearch node it was -84 +/- 40 (200 games). More LMR
 (from the 3rd move, at depth 2) was -2 and -23, null move R=3 at every depth +4 (1000 games).
 Reverse futility up to depth 5, futility at depth 2 (margin 250 a ply), and sorting quiet moves by their
 piece-square gain (an insertion sort, from depth 2 or 3) all scored 50.0-50.2% (2000 games).
