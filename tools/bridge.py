@@ -60,7 +60,12 @@ class Conn:
 		return self.buf.decode('latin-1')
 	def reader(self):
 		while True:
-			data = self.read()
+			try:
+				data = self.read()
+			except Exception as e:  # e.g. the board was reset or unplugged: end the bridge rather than hang
+				log('read failed: %s' % e)
+				sys.stderr.write('bridge: connection lost: %s\n' % e)
+				data = None
 			if not data:
 				self.lines.put(None)
 				return
