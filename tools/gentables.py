@@ -192,6 +192,26 @@ def main():
 			if fa == fb or ra == rb or abs(fa - fb) == abs(ra - rb):
 				al[a - b + 119] = 1
 	out.append(emit_bytes('alignTable', al))
+	# Mop-up, for when one side has a bare king (evaluate adds it for the other side): mopCentreTable, by 0x88
+	# square, MopCentre per step of the bare king's Manhattan distance from the centre; mopDistTable, by (bare
+	# king's square)-(other king's square)+119, MopNear per step the kings are closer than 14 (Manhattan).
+	# The fitted king tables don't do this job: their end game half rewards an advanced king rather than a
+	# central one, and with the queens' tables beside them the search had no reason to drive the king to an edge.
+	mc = [0] * 128
+	for sq in range(128):
+		if not sq & 0x88:
+			f, r = sq & 7, sq >> 4
+			mc[sq] = MOP_CENTRE * (max(3 - f, f - 4) + max(3 - r, r - 4))
+	out.append(emit_bytes('mopCentreTable', mc))
+	md = [0] * 239
+	for a in range(128):
+		for b in range(128):
+			if not (a & 0x88 or b & 0x88):
+				md[a - b + 119] = MOP_NEAR * (14 - abs((a & 7) - (b & 7)) - abs((a >> 4) - (b >> 4)))
+	out.append(emit_bytes('mopDistTable', md))
 	print('\n'.join(out))
+
+MOP_CENTRE = 20
+MOP_NEAR = 16
 
 main()
