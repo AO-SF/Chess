@@ -125,7 +125,8 @@ without it). It is the same engine (`core.s`), built with this front end instead
   tables from `gentables.py`): 20 per step of that king's Manhattan distance from the centre and 16 per step the
   kings are closer than 14. The fitted end game king table rewards an advanced king, not a central one, so without
   it the engine shuffled won endings into repetitions (a K+2Q v K draw on lichess). Random K+Q/K+R v K starts
-  mated at depth 2: 0/16 -> 26/32 (depth 3: 3/16 -> 29/32); 0.3% more VM instructions a node. Plus a pawn and king structure score (`struct.s`): passed
+  (16 each, within 160 plies) mated at depth 2: 7/32 -> 26/32 (depth 3: 9/32 -> 29/32); 0.3% more VM
+  instructions a node. Plus a pawn and king structure score (`struct.s`): passed
   pawns by rank, king files without pawns and the pawn shield are on; doubled, isolated and connected pawns
   are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
