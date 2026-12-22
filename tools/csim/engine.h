@@ -27,7 +27,8 @@ enum { StackBase=0x822B }; // lineBuf's address, where the search's stack starts
 // the kinds of work counted for the cost model
 #define COUNTERS(X) X(Const) X(Iter) X(RootMove) X(Node) X(QNode) X(QGen) X(Eval) X(Bare) X(Quiet) X(Capture) X(HashOn) X(Special) \
 	X(Struct) X(Attack) X(AttackStep) X(GenCaps) X(GenQuiets) X(Leaper) X(Pawn) X(Ray) X(RayStep) X(CapMove) X(QuietMove) \
-	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate)
+	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
+	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep)
 enum {
 #define X(n) C##n,
 	COUNTERS(X)
@@ -40,7 +41,11 @@ enum {
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
 	X(lmrDepth,3) X(lmrFrom,4) X(lmrFrom2,10) \
 	X(guardSee,1) X(horizonMate,1) \
-	X(timeDiv,15) X(timeInc,75) X(timeSoft,25) X(timeHard,150) X(ramLimit,1500)
+	X(timeDiv,15) X(timeInc,75) X(timeSoft,25) X(timeHard,150) X(ramLimit,1500) \
+	/* ideas being tried, not in the assembly (off by default) */ \
+	X(lmpDepth,0) X(lmpBase,4) X(lmpMul,4) X(razorDepth,0) X(razorMargin,300) X(razorBase,0) X(razorVerify,1) \
+	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonExt,0) X(capRed,0) X(quietSort,0) \
+	X(singleReply,0) X(dropMargin,0) X(dropTime,200) X(aspire,0)
 typedef struct {
 #define X(n,d) int n;
 	PARAMS(X)
@@ -398,17 +403,58 @@ static const uint8_t *alignTable(void) {
 }
 static const uint8_t *align;
 
+// ideas being tried: does a queen or knight move beside the enemy king mate? (mode 2: any queen or rook check too)
+static int mateProbe(Engine *e, int mode) {
+	int c=e->stm, k=e->list[!c][0], own=c?16:32; Move l[64]; int n=0;
+	const uint8_t *b=e->b;
+	COUNT(MateProbe,1);
+	for (int i=1;i<e->count[c];++i) {
+		int s=e->list[c][i], t=b[s]&7;
+		if (t==N) {
+			if (cheb(s,k)>4) continue;
+			for (int j=0;j<8;++j) { int q=s+KnightD[j]; COUNT(MateStep,1); if (!(q&0x88) && !(b[q]&own))
+				for (int x=0;x<8;++x) if (q+KnightD[x]==k) l[n++]=(s<<8)|q; }
+		} else if (t==Q || (mode>1 && t==R)) {
+			for (int j=t==R?4:0;j<8;++j) for (int q=s+RayD[j];b[q]&112;q+=RayD[j]) {
+				COUNT(MateStep,1);
+				if (b[q]&own) break;
+				if (t==Q && cheb(q,k)==1) { if (n<60) l[n++]=(s<<8)|q; }
+				else if (mode>1 && align[q-k+119]) {
+					int f=(q&7)-(k&7), r=(q>>4)-(k>>4), d=(f<0)-(f>0)+16*((r<0)-(r>0)), y=q+d;
+					if (!(t==R && f && r)) { while (y!=k && b[y]==Empty) y+=d; if (y==k && n<60) l[n++]=(s<<8)|q; }
+				}
+				if (!(b[q]&Empty)) break;
+			}
+		}
+	}
+	int h=e->hashOff, found=0; e->hashOff=1;
+	for (int i=0;i<n && !found;++i) {
+		Undo u; int to=l[i]&0x77;
+		// a queen beside the king must be guarded (an attack test, less the queen itself, before trying the move)
+		if ((b[l[i]>>8]&7)==Q && cheb(to,k)==1) {
+			uint8_t q=b[l[i]>>8]; e->b[l[i]>>8]=Empty; int g=attacked(e,to,c); e->b[l[i]>>8]=q; if (!g) continue; }
+		makeMove(e,l[i],&u);
+		if (!kingAttacked(e,c) && sideInCheck(e) && !hasLegalMove(e)) found=1;
+		unmakeMove(e,l[i],&u);
+	}
+	e->hashOff=h;
+	return found;
+}
+
 // a node: depth>0 full width, otherwise quiescence. sp: the VM's stack pointer on entry
 static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) {
 	const Params *p=e->p; Frame f; Move l[256], *cur, *end; int eval, best, val;
 	if (e->ply<PvPlies) e->pv[e->ply][0]=0;
+	int horizon=!up || up->stage!=2, known=-1;
+	if (p->horizonExt && depth<=0 && horizon && sp<e->ramLimit && e->ply<=e->rootDepth+p->horizonExt && (known=sideInCheck(e))) depth=1;
 	if (depth<=0 || sp>=e->ramLimit) { // searchLeaf: qsearch
 		if (!up || up->stage==1) { COUNT(LeafRep,1); if (repetition(e,e->s.key,up)) return 0; }
-		if ((!up || up->stage!=2) && p->horizonMate && sideInCheck(e) && sp<e->ramLimit && !hasLegalMove(e)) return -Mate+e->ply;
+		if (horizon && p->horizonMate && (known=known<0?sideInCheck(e):known) && sp<e->ramLimit && !hasLegalMove(e)) return -Mate+e->ply;
 		COUNT(QNode,1);
 		nodeTick(e,sp);
 		eval=evaluate(e);
 		if (eval>=beta) return eval;
+		if (p->mateProbe && horizon && known<=0 && sp<e->ramLimit && mateProbe(e,p->mateProbe)) return Mate-e->ply-1;
 		if (eval>alpha) alpha=eval;
 		if (eval+p->standMargin<=alpha || e->ply>=MaxPly || sp>=e->ramLimit) return eval;
 		COUNT(QGen,1);
@@ -418,13 +464,23 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		COUNT(Node,1);
 		nodeTick(e,sp);
 		f.up=up; f.key=e->s.key; f.stage=0; f.legal=0; best=-Inf;
-		f.incheck=sideInCheck(e);
+		f.incheck=known<0?sideInCheck(e):known;
+		if (f.incheck && depth<=p->chkExt && e->ply<=e->rootDepth+2) ++depth;
 		if (repetition(e,f.key,up)) return 0;
 		eval=f.eval=evaluate(e);
 		f.pv=0;
 		if (e->followPv) { if (e->ply<PvPlies) f.pv=e->pv[0][e->ply]; if (!f.pv) e->followPv=0; }
 		if (!f.incheck && beta<MateNear) {
 			if (depth<=p->rfpDepth && eval-p->rfpMargin*depth>=beta) return eval-p->rfpMargin*depth;
+			if (depth<=p->razorDepth && !f.pv) {
+				COUNT(RazorTest,1);
+				if (eval+p->razorBase+p->razorMargin*depth<=alpha) {
+					e->hashOff=0; Frame q=f; q.stage=0;
+					val=search(e,alpha,alpha+1,0,sp+30,&q);
+					if (e->stop) return 0;
+					if (val<=alpha || !p->razorVerify) return val;
+				}
+			}
 			if (!f.pv && depth>=p->nullDepth && eval>=beta && e->s.phase>=p->nullPhase && (!up || up->stage!=3)) {
 				State s=e->s; COUNT(Null,1);
 				f.stage=3; e->s.ep=0; e->stm^=1; e->s.key^=HashSide; ++e->ply;
@@ -448,6 +504,14 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 				f.legal=1; break;
 			}
 			f.stage=1; cur=l; end=genQuiets(e,l,f.incheck);
+			if (p->quietSort && depth>=p->quietSort) { // by piece-square gain (an insertion sort)
+				int g[256]; COUNT(SortStep,2*(end-l));
+				for (int i=0;i<end-l;++i) {
+					Move m=l[i]; int pc=e->b[m>>8&0x77], d=pst(e,pc,m&0x77)-pst(e,pc,m>>8&0x77), v=c?-mgOf(d):mgOf(d), j=i;
+					for (;j>0 && g[j-1]<v;--j) { g[j]=g[j-1]; l[j]=l[j-1]; COUNT(SortStep,1); }
+					g[j]=v; l[j]=m;
+				}
+			}
 			if (e->ply<KillerPlies) { Move *q=killerToFront(e,cur,end,e->killers[e->ply][0]); killerToFront(e,q,end,e->killers[e->ply][1]); }
 			continue;
 		}
@@ -465,6 +529,17 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 				if (!((g+2)&0x88) && e->b[g+2]==pw) continue;
 			}
 		}
+		int near=0;
+		if (f.stage==1 && !f.incheck && (p->nearLmr || p->nearLmp)) { COUNT(NearTest,1); near=cheb(m&0x77,e->list[!c][0]); }
+		if (f.stage==1 && !f.incheck && depth<=p->lmpDepth && best>-MateNear) {
+			COUNT(LmpTest,1);
+			if (f.legal>=p->lmpBase+p->lmpMul*(depth-1) && !(near && near<=p->nearLmp)) { if (p->nearLmp) continue; break; }
+		}
+		int badCap=0;
+		if (p->capRed && f.stage==0 && !f.incheck && depth>=p->capRed && (m&FlagPromo)!=FlagPromo && rankOf[e->b[(m>>8)&0x77]]>rankOf[e->b[m&0x77]]) {
+			int g=c?(m&0x77)-17:(m&0x77)+15, pw=c?White|P:Black|P; COUNT(CapGuard,1);
+			badCap=(!(g&0x88) && e->b[g]==pw) || (!((g+2)&0x88) && e->b[g+2]==pw);
+		}
 		Undo u; int listEnd=frame+2*(int)(end-l);
 		e->hashOff=f.stage==2;
 		makeMove(e,m,&u);
@@ -476,6 +551,8 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		++f.legal;
 		int red=0;
 		if (f.stage==1 && !f.incheck && depth>=p->lmrDepth && f.legal>=p->lmrFrom) red=f.legal>=p->lmrFrom2?2:1;
+		if (near && near<=p->nearLmr) red=0;
+		if (badCap && f.legal>1) red=1;
 		int full=f.stage==2 || f.legal<=1;
 		++e->ply;
 		val=-search(e,full?-beta:-alpha-1,-alpha,depth-1-red,listEnd+24,&f);
@@ -526,6 +603,8 @@ static void rootSearch(Engine *e) {
 	n=legalMoves(e,l);
 	if (!n) goto done;
 	e->rootBest=l[0];
+	if (n==1 && e->timeLimit && e->p->singleReply) goto done;
+	int soft=e->softLimit, prev=0;
 	while (++e->rootDepth<=e->depthLimit) {
 		int alpha=-Inf, best=-Inf, at=-1, sp=base+2*n+22;
 		COUNT(Iter,1);
@@ -548,7 +627,9 @@ static void rootSearch(Engine *e) {
 		e->rootScore=best; e->rootBest=l[at]; l[at]=l[0]; l[0]=e->rootBest;
 		if (e->verbose) reportIteration(e);
 		if (e->stop || best>MateNear || best<-MateNear) break;
-		if (e->timeLimit && elapsed(e)>=e->softLimit) break;
+		if (e->p->dropMargin && e->rootDepth>1) soft=best<prev-e->p->dropMargin?e->softLimit*e->p->dropTime/100:e->softLimit;
+		prev=best;
+		if (e->timeLimit && elapsed(e)>=soft) break;
 	}
 done:
 	(void)c; e->hashOff=0;

@@ -32,3 +32,10 @@ Guard 0.00
 Research 0.00
 Recount 0.00
 PvUpdate 0.00
+RazorTest 80
+LmpTest 60
+NearTest 70
+MateProbe 700
+MateStep 40
+CapGuard 200
+SortStep 80
