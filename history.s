@@ -1,9 +1,7 @@
 ; history.s - repetition detection: the game's recent positions (from the position command) and the search's
 ; own path, by 16 bit hash key
 
-const HistMax 8
-aw histKeys HistMax ; keys of the game's positions, newest (the root) first
-ab histCount 1
+const HistMax 16 ; (histKeys and histCount are in layout.s, after the board: there's no room before it)
 
 ; repetition(r1=key, r4=the parent's frame) - returns r0=1 if the key matches a position 2, 4, 6... plies back
 ; (same side to move): first up the frames of this search, then, past the root, in the game history from the

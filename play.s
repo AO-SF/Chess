@@ -21,7 +21,7 @@ require core.s
 
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 14 ; see layout.s
+const RamPad 29 ; see layout.s
 const MaxPlies 128
 const OutBufSize 64
 const FrontRamSize 256 ; frontRam: the game's moves (2*MaxPlies bytes)
@@ -363,36 +363,21 @@ mov r1 fiftyStr
 load8 r0 halfMoves
 skiplt r0 100
 jmp checkEndOver
-; repetition: the position (histKeys[0]) twice more 2, 4 or 6 plies back
+; repetition: the position (histKeys[0]) twice more, 2, 4, 6... plies back in the history
 mov r1 repetitionStr
 mov r0 histKeys
 load16 r2 r0
 mov r3 0
 load8 r4 histCount
-inc4 r0
-skiplt r4 3
-jmp checkEndRep6
-jmp checkEndMaterial
-label checkEndRep6
-load16 r5 r0
-skipneq r5 r2
-inc r3
-inc4 r0
-skiplt r4 5
-jmp checkEndRep10
+label checkEndRepLoop
+skipge r4 3
 jmp checkEndRepCount
-label checkEndRep10
-load16 r5 r0
-skipneq r5 r2
-inc r3
 inc4 r0
-skiplt r4 7
-jmp checkEndRep14
-jmp checkEndRepCount
-label checkEndRep14
 load16 r5 r0
 skipneq r5 r2
 inc r3
+dec2 r4
+jmp checkEndRepLoop
 label checkEndRepCount
 skiplt r3 2
 jmp checkEndOver

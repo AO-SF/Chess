@@ -140,7 +140,7 @@ class ProcConn(Conn):
 			except Exception:
 				self.p.kill()
 
-def to_fen(line, limit=127, history=7):
+def to_fen(line, limit=127, history=15):
 	"""position startpos/fen ... moves ... -> position fen F [moves ...]: the FEN of a recent position plus the
 	moves since, as many as fit (up to history, and no further back than the last capture or pawn move) so that
 	the engine can see repetitions."""

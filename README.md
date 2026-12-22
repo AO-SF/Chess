@@ -81,7 +81,7 @@ thinking (depth, score from white's point of view, principal variation) and the 
   of that on average); the opening book is used at levels 3-6
 - any key while the engine thinks makes it move at once
 
-The game ends on mate, stalemate, the 50 move rule, a threefold repetition (within the last 8 plies) or too
+The game ends on mate, stalemate, the 50 move rule, a threefold repetition (within the last 16 plies) or too
 little material. The game's moves are kept for taking back (up to 128 plies; after that the game goes on
 without it). It is the same engine (`core.s`), built with this front end instead of the UCI one; it uses up to
 1600 bytes of RAM for the search (the UCI engine's RamLimit option, 1500 by default there).
@@ -94,6 +94,8 @@ without it). It is the same engine (`core.s`), built with this front end instead
   game, switching sides, and two games of the engine against itself to the end, checked with python-chess
 - `tests/state.py` - the search leaves the position unchanged, and the incrementally kept state matches a fresh
   setup from a FEN, for random positions
+- `tests/endgames.py [--depth N] [--games N] [--sets KPK,KRK,...]` - plays won bare king endings against the
+  tablebase's best defence and counts the mates and the wins thrown away (needs the Syzygy tables; not in `tests/run`)
 - `tests/perft.sh [maxnodes]` - perft on standard positions, in the emulator
 - `tests/perftrandom.py [games] [depth] [seed]` - perft of random positions checked against python-chess
 - `tests/selfplay.py [games] [depth] [bridge args]` - plays against a random mover through the bridge
@@ -121,12 +123,18 @@ without it). It is the same engine (`core.s`), built with this front end instead
   the end game byte in the hole beside it (768 bytes instead of 3 KB; the base values are added when a piece comes
   or goes; 0.8% more VM instructions a node, -3 +/- 4 Elo in 4000 games at 120+1, together with reading
   the book from a file). The tables are in the program (no RAM),
-  fitted to ronitron's training data (below). Plus a mop-up term when one side has a bare king (in `evaluate`,
-  tables from `gentables.py`): 20 per step of that king's Manhattan distance from the centre and 16 per step the
-  kings are closer than 14. The fitted end game king table rewards an advanced king, not a central one, so without
-  it the engine shuffled won endings into repetitions (a K+2Q v K draw on lichess). Random K+Q/K+R v K starts
-  (16 each, within 160 plies) mated at depth 2: 7/32 -> 26/32 (depth 3: 9/32 -> 29/32); 0.3% more VM
-  instructions a node. Plus a pawn and king structure score (`struct.s`): passed
+  fitted to ronitron's training data (below). Plus special handling when one side has a bare king (`endgame.s`,
+  tables from `gentables.py`), since the fitted tables shuffled won endings into repetitions. With pawns only, the
+  score is replaced by K+P v K rules, the best pawn's plus 150 for each other: the bare king can't catch the pawn
+  (a win in 99.3% of such positions, by the tablebase), our king is on a key square (94.8%), or else how much
+  nearer our king is than the bare one to the square two in front of the pawn. Otherwise a mop-up bonus: 20 per step
+  of the bare king's Manhattan distance from the centre and 16 per step the kings are closer than 14, plus, with a
+  bishop and a knight, 30 per step towards a corner of the bishop's colour. Mates from 32 won positions each at
+  depth 3 (`tests/endgames.py`), with the mop-up alone -> now, which includes the longer repetition history:
+  K+P 27 -> 31, K+P with the bare king in the pawn's square 14 -> 26, K+2P 30 -> 32, K+2B 11 -> 17, K+Q 32 -> 32,
+  K+R 29 -> 29, K+B+N 0 -> 0 (not solved). At depth 2 the gains are small. 0.2% more VM instructions a node; +10 +/- 10 Elo
+  at 2000 nodes a move (800 games).
+  Plus a pawn and king structure score (`struct.s`): passed
   pawns by rank, king files without pawns and the pawn shield are on; doubled, isolated and connected pawns
   are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,

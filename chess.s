@@ -27,7 +27,7 @@ requireend perft.s
 requireend boardprint.s
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 0 ; see layout.s
+const RamPad 15 ; see layout.s
 const FrontRamSize 0
 const FrontRam2Size 0
 const LineBufSize 197

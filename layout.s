@@ -16,6 +16,8 @@ aw bookSize 1 ; book.s: entries in the book file (0: no book)
 aw bookCount 1 ; the entries probed: bookSize, or 0 once the game has left the book
 ab bookFd 1
 ab pvTable 72 ; pv.s: rows 0..PvPlies-1 of PvPlies, PvPlies-1, ... 1 moves
+aw histKeys HistMax ; history.s: keys of the game's positions, newest (the root) first
+ab histCount 1
 ; the front end's own arrays (FrontRamSize, FrontRam2Size: consts of the front end)
 ab frontRam FrontRamSize
 ab frontRam2 FrontRam2Size

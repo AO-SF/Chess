@@ -192,26 +192,42 @@ def main():
 			if fa == fb or ra == rb or abs(fa - fb) == abs(ra - rb):
 				al[a - b + 119] = 1
 	out.append(emit_bytes('alignTable', al))
-	# Mop-up, for when one side has a bare king (evaluate adds it for the other side): mopCentreTable, by 0x88
-	# square, MopCentre per step of the bare king's Manhattan distance from the centre; mopDistTable, by (bare
-	# king's square)-(other king's square)+119, MopNear per step the kings are closer than 14 (Manhattan).
-	# The fitted king tables don't do this job: their end game half rewards an advanced king rather than a
-	# central one, and with the queens' tables beside them the search had no reason to drive the king to an edge.
+	# Bare king endings (endgame.s), in the strong side's coordinates (white's: black's squares are flipped
+	# with ^0x70 there). mopCentreTable, by the bare king's square: MOP_CENTRE per step of its Manhattan
+	# distance from the centre. mopDistTable, by (bare king)-(strong king)+119: MOP_NEAR per step the kings are
+	# closer than 14 (Manhattan). kbnTable (K+B+N v K, on top of the mop-up), by the bare king's square:
+	# KBN_CORNER per step it is nearer than 7 to a1 or h8 (Manhattan), the corners where a dark squared bishop
+	# mates; in the hole beside each square (+8), the same for h1 and a8 (a light squared bishop). chebTable, by
+	# a-b+119: the king distance between two squares.
+	# (The fitted end game king table rewards an advanced king rather than a central one. Cancelling it here, for
+	# either king or both, was tried: K+R v K got worse.)
+	squares = [sq for sq in range(128) if not sq & 0x88]
 	mc = [0] * 128
-	for sq in range(128):
-		if not sq & 0x88:
-			f, r = sq & 7, sq >> 4
-			mc[sq] = MOP_CENTRE * (max(3 - f, f - 4) + max(3 - r, r - 4))
+	for sq in squares:
+		f, r = sq & 7, sq >> 4
+		mc[sq] = MOP_CENTRE * (max(3 - f, f - 4) + max(3 - r, r - 4))
 	out.append(emit_bytes('mopCentreTable', mc))
 	md = [0] * 239
-	for a in range(128):
-		for b in range(128):
-			if not (a & 0x88 or b & 0x88):
-				md[a - b + 119] = MOP_NEAR * (14 - abs((a & 7) - (b & 7)) - abs((a >> 4) - (b >> 4)))
+	cb = [0] * 239
+	for a in squares:
+		for b in squares:
+			df, dr = abs((a & 7) - (b & 7)), abs((a >> 4) - (b >> 4))
+			md[a - b + 119] = MOP_NEAR * (14 - df - dr)
+			cb[a - b + 119] = max(df, dr)
 	out.append(emit_bytes('mopDistTable', md))
+	out.append(emit_bytes('chebTable', cb))
+	kb = [0] * 128
+	for sq in squares:
+		f, r = sq & 7, sq >> 4
+		kb[sq] = KBN_CORNER * (7 - min(f + r, 14 - f - r))
+		kb[sq + 8] = KBN_CORNER * (7 - min(7 - f + r, 7 + f - r))
+	out.append(emit_bytes('kbnTable', kb))
+	for t in (mc, md, kb):
+		assert 0 <= min(t) and max(t) <= 255
 	print('\n'.join(out))
 
 MOP_CENTRE = 20
 MOP_NEAR = 16
+KBN_CORNER = 30
 
 main()

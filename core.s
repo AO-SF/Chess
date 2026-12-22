@@ -58,6 +58,7 @@ requireend gen.s
 requireend root.s
 requireend search.s
 requireend eval.s
+requireend endgame.s
 requireend order.s
 requireend history.s
 requireend struct.s

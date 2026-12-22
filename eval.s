@@ -30,8 +30,7 @@ mov r0 2730
 mul r0 r0 r2
 div r0 r0 24
 sub r0 r1 r0
-; mop-up: if one side has a bare king (and the other doesn't), the other side gets a bonus for that king's distance
-; from the centre and for the kings being close (mopCentreTable, mopDistTable: tools/gentables.py)
+; a bare king (one side has only its king, the other more): endgame.s
 label evaluateMop
 load8 r2 bCount
 skipneq r2 1
@@ -53,37 +52,17 @@ sub r0 r5 r0
 add r0 r0 EvalTempo
 ret
 
-; black has a bare king: r0 (white's point of view) += the mop-up bonus. Uses r1, r2 (restored by evaluateSide).
+; black has a bare king (white more): to endgame.s with white as the strong side
 label evaluateMopBlack
 load8 r2 wCount
 skipneq r2 1
 jmp evaluateSide ; both kings bare
-load8 r2 bList ; the bare king's square
-mov r5 mopCentreTable
-add r1 r2 r5
-load8 r1 r1
-add r0 r0 r1
-load8 r1 wList
-sub r2 r2 r1
-add r2 r2 119
-mov r5 mopDistTable
-add r2 r2 r5
-load8 r1 r2
-add r0 r0 r1
-jmp evaluateSide
+mov r1 0
+mov r2 wList
+jmp evaluateBare
 
-; white has a bare king (and black doesn't): r0 -= the mop-up bonus
+; white has a bare king (and black more)
 label evaluateMopWhite
-load8 r2 wList ; the bare king's square
-mov r5 mopCentreTable
-add r1 r2 r5
-load8 r1 r1
-sub r0 r0 r1
-load8 r1 bList
-sub r2 r2 r1
-add r2 r2 119
-mov r5 mopDistTable
-add r2 r2 r5
-load8 r1 r2
-sub r0 r0 r1
-jmp evaluateSide
+mov r1 112
+mov r2 bList
+jmp evaluateBare
