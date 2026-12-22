@@ -145,7 +145,7 @@ mov r0 rootDepth
 mov r1 0
 store8 r0 r1
 ; Iterative deepening: search every root move to depth 1, 2, 3... until the depth limit, the time is up, or a
-; mate is found. Each root move gets a full window below alpha (no aspiration or PVS).
+; mate is found. Moves after the first get a null window first (PVS; no aspiration window).
 label rootDepthLoop
 mov r0 rootDepth
 load8 r1 r0

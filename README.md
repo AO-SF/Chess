@@ -215,6 +215,23 @@ qsearch node it was -84 +/- 40 (200 games). More LMR
 Reverse futility up to depth 5, futility at depth 2 (margin 250 a ply), and sorting quiet moves by their
 piece-square gain (an insertion sort, from depth 2 or 3) all scored 50.0-50.2% (2000 games).
 
+## The C engine (for tuning)
+
+`tools/csim` is the engine again in C, searching exactly the same tree (move order, 16 bit hash clashes and the RAM limit
+included), so that ideas can be tried over far more games than the emulator allows: ~3.3M nodes/s a core, ~190 games/s a core at
+120+1 in board time, against about 0.5 through the emulator. The assembly is the real engine: `tests/csim.py` checks
+that the two give the same scores, node counts, PVs and RAM use, so a change to the search or evaluation has to be made
+in both.
+
+    cd tools/csim; gcc -O3 -march=native -o csim main.c -lm -lpthread
+    ./evalfile.py > now.eval                       # the evaluation, from tables.s and evalweights.json
+    ./openings.py 8moves_v3.pgn > book.fen
+    ./csim match games=20000 threads=2 tc=120+1 book=book.fen eval=now.eval costs=costs.txt A rfpMargin=100 B
+
+The settings (`PARAMS` in `engine.h`) and the evaluation can differ between A and B. Time is board time: each kind of
+work is counted and costed (`costs.txt`, fitted by `fitcost.py` to the emulator's board clock: within 0.8% rms a search,
+no bias), so a new kind of work needs a counter and a cost. 20000 games give about +/- 4 Elo.
+
 ## Speed
 
 On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
