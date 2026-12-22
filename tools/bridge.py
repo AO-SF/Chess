@@ -13,9 +13,10 @@ What it does:
   - logs in (tcp), waits for the shell prompt, then types the engine's command (--command, default
     /usr/games/chess; /media/chess for --kernel)
   - drops shell prompts, echoed input and kernel log lines from the engine's output
-  - rewrites 'position startpos moves ...' as 'position fen ... moves ...' with only the last few moves (lines
-    over 127 characters are cut short by the board's terminal), using python-chess
-  - sends one command at a time: after 'position' it sends 'isready' and waits for 'readyok', and while a 'go' is
+  - rewrites 'position startpos moves ...' as 'position fen ... moves ...' with only the last few moves (the
+    board's terminal buffers only 128 bytes of input), using python-chess
+  - sends one command at a time: after 'position' it sends 'isready' and waits for 'readyok' (sending both again if it
+    doesn't come), and while a 'go' is
     running it holds further input until 'bestmove' (the board's input buffer is small and the engine does not
     read input while searching; 'stop' and 'ponderhit' are dropped)
 
@@ -140,7 +141,13 @@ class ProcConn(Conn):
 			except Exception:
 				self.p.kill()
 
-def to_fen(line, limit=127, history=15):
+# The board's terminal buffers 128 bytes of input, newlines included, and drops the rest. The 'isready' sent right
+# after a position can arrive before the engine has read the position, so both have to fit.
+POSITION_MAX = 128 - len('isready\n') - len('\n')
+READY_TIMEOUT = 5  # seconds without a readyok after a position before both are sent again (it takes ~0.3 s)
+READY_RETRIES = 5
+
+def to_fen(line, limit=POSITION_MAX, history=15):
 	"""position startpos/fen ... moves ... -> position fen F [moves ...]: the FEN of a recent position plus the
 	moves since, as many as fit (up to history, and no further back than the last capture or pawn move) so that
 	the engine can see repetitions."""
@@ -244,11 +251,23 @@ def run(conn, shell):
 		tcBase, tcInc = int(float(b) * 1000), int(float(i or 0) * 1000)
 	clock = tcBase
 	lastTime = 0
+	position = None  # the last position sent, while its readyok is awaited
+	retries = 0
 	def out(line):
 		sys.stdout.write(line + '\n')
 		sys.stdout.flush()
 	while True:
-		item = conn.lines.get()
+		try:
+			item = conn.lines.get(timeout=READY_TIMEOUT if position else None)
+		except queue.Empty:
+			if retries == READY_RETRIES:
+				sys.stderr.write('bridge: no readyok from the engine, giving up\n')
+				return
+			retries += 1
+			log('no readyok: sending the position again')
+			conn.send_line(position)
+			conn.send_line('isready')
+			continue
 		if item is None:
 			return  # the engine's output ended
 		if isinstance(item, tuple):
@@ -284,6 +303,7 @@ def run(conn, shell):
 				if l.startswith('readyok') and held and held[0] == '#isready-internal':
 					held.pop(0)
 					l = None
+					position = None
 			if l is not None:
 				out(l)
 		# send what we can
@@ -294,7 +314,8 @@ def run(conn, shell):
 			if not cmd or cmd in ('stop', 'ponderhit'):
 				continue
 			if cmd.startswith('position'):
-				cmd = to_fen(cmd)
+				cmd = position = to_fen(cmd)
+				retries = 0
 				conn.send_line(cmd)
 				conn.send_line('isready')
 				waiting = 'readyok'
