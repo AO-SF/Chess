@@ -6,9 +6,8 @@
 set -e
 cd "$(dirname "$0")"
 AOS="${AOS:-/home/dan/Documents/Programming/ArduinoOS}"
-for pair in chess:chess chessplay:play bench:bench; do
-	prog=${pair%%:*}; src=${pair#*:}.s
-	[ -f "$src" ] || continue
+build() {  # build PROG SRC
+	prog=$1; src=$2
 	out=$("$AOS/bin/aosf-asm" --verbose -I"$AOS/src/userspace/bin" "$src" "$prog" 2>&1) || { echo "$out" | grep -v '^\s'; exit 1; }
 	# the engine's board must be at 0x8100 (see layout.s)
 	if [ "$prog" != bench ]; then
@@ -33,4 +32,13 @@ for pair in chess:chess chessplay:play bench:bench; do
 		echo "error: a table line was merged away (make its contents unique)"; exit 1
 	fi
 	echo "$prog: $(stat -c %s "$prog") bytes"
-done
+}
+# two at a time, as the assembler takes several seconds for each (bench, the smallest, after the first)
+ok=0
+build chess chess.s & chess=$!
+{ [ ! -f play.s ] || build chessplay play.s; } & play=$!
+wait $chess || ok=1
+{ [ ! -f bench.s ] || build bench bench.s; } & bench=$!
+wait $play || ok=1
+wait $bench || ok=1
+exit $ok

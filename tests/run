@@ -8,7 +8,7 @@ PY="${PY:-python3}"
 fail=0
 step() { echo "== $*"; "$@" || { echo "FAILED: $*"; fail=1; }; }
 ./build.sh || exit 1
-step tests/perft.sh
+NOBUILD=1 step tests/perft.sh
 if "$PY" -c 'import chess' 2> /dev/null; then
 	step "$PY" tests/state.py
 	[ -f play.s ] && step "$PY" tests/play.py

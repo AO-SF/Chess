@@ -31,6 +31,7 @@
 # usage: python3 tools/liveopt.py   (set AOS to the ArduinoOS checkout if it isn't at the default location;
 #        idempotent; run it again after regenerating gen.s, struct.s or tables.s)
 import glob, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 aos = os.environ.get('AOS', '/home/dan/Documents/Programming/ArduinoOS')
@@ -345,16 +346,17 @@ def apply(texts, lines, offsets, found):
 	return out, count
 
 def assemble():
-	# every program built from these files (the front ends)
-	tmp = tempfile.mkdtemp()
-	code, msg = 0, ''
-	for prog in PROGRAMS:
-		if not os.path.exists(os.path.join(here, prog)):
-			continue
-		r = subprocess.run([os.path.join(aos, 'bin/aosf-asm'), '-I' + os.path.join(aos, 'src/userspace/bin'),
+	# every program built from these files (the front ends), at the same time (each takes several seconds)
+	with tempfile.TemporaryDirectory() as tmp:
+		jobs = [subprocess.Popen([os.path.join(aos, 'bin/aosf-asm'), '-I' + os.path.join(aos, 'src/userspace/bin'),
 			os.path.join(here, prog), os.path.join(tmp, prog[:-2])], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-		code |= r.returncode
-		msg += r.stdout.decode()
+			for prog in PROGRAMS if os.path.exists(os.path.join(here, prog))]
+		code, msg = 0, ''
+		with ThreadPoolExecutor() as pool:
+			for job, out in zip(jobs, pool.map(lambda j: j.communicate()[0], jobs)):
+				code |= job.returncode
+				# (without the warnings: they name a line too, but reject nothing)
+				msg += ''.join(l + '\n' for l in out.decode().splitlines() if not l.startswith('warning'))
 	return code, msg
 
 def main():

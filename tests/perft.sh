@@ -1,12 +1,13 @@
 #!/bin/bash
 # Perft regression test: runs the engine in the ArduinoOS emulator (aosf-emu) on standard positions and checks the
 # leaf counts. Usage: tests/perft.sh [maxnodes]   (skips cases with more nodes than maxnodes; default 100000)
+# NOBUILD=1 tests the existing build (tests/run has just built it).
 set -u
 cd "$(dirname "$0")/.."
 AOS="${AOS:-/home/dan/Documents/Programming/ArduinoOS}"
 EMU="$AOS/bin/aosf-emu"
 MAX=${1:-100000}
-./build.sh > /dev/null || { echo "build failed"; exit 2; }
+[ -n "${NOBUILD:-}" ] || ./build.sh > /dev/null || { echo "build failed"; exit 2; }
 
 # fen|depth|expected
 cases=(
