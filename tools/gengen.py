@@ -54,24 +54,30 @@ import os
 RAY = int(os.environ.get('RAY', 1))
 
 def rayCaps(side, d, prefix):
+	# the first square is read by its offset from the piece (most rays end there), so r0 is only set up after it
 	loop = newLabel(prefix + 'Ray')
 	hit = loop + 'Hit'
 	end = loop + 'End'
+	w('load8 r3 r2 %d' % d)
+	w('skip6 r3')
+	w('jmp %sFirst' % loop)
 	w('mov r0 r2')
-	for k in range(RAY):
-		step('r0', d)
-		w('load8 r3 r0')
-		w('skip6 r3')
-		w('jmp ' + hit)
-	if RAY < 7:
-		w('label ' + loop)
-		step('r0', d)
-		w('load8 r3 r0')
-		w('skip6 r3')
-		w('jmp ' + hit)
-		w('jmp ' + loop)
-	else:
-		w('jmp ' + end)
+	w('load8step r3 r0 %d' % (2 * d))
+	w('skip6 r3')
+	w('jmp ' + hit)
+	w('label ' + loop)
+	w('load8step r3 r0 %d' % d)
+	w('skip6 r3')
+	w('jmp ' + hit)
+	w('jmp ' + loop)
+	w('label %sFirst' % loop)
+	w('skip%d r3' % side['enemyBit'])
+	w('jmp ' + end)
+	w('mov r0 r2')
+	step('r0', d)
+	w('xor r3 r0 r1')
+	w('push16 r3')
+	w('jmp ' + end)
 	w('label ' + hit)
 	w('skip%d r3' % side['enemyBit'])
 	w('jmp ' + end)
@@ -103,6 +109,18 @@ def rayQuiets(side, d, prefix):
 
 def leaper(side, offsets, bit, prefix):
 	# bit: skip bit that must be set in the target byte for a move (enemy bit for captures, 6 for quiets)
+	if bit != 6:  # captures: few hits, so the target's address is only made for those
+		for o in offsets:
+			nxt = newLabel(prefix + 'Leap')
+			w('load8 r3 r2 %d' % o)
+			w('skip%d r3' % bit)
+			w('jmp ' + nxt)
+			w('mov r0 r2')
+			step('r0', o)
+			w('xor r3 r0 r1')
+			w('push16 r3')
+			w('label ' + nxt)
+		return
 	w('mov r0 r2')
 	cur = 0
 	for o in offsets:
@@ -353,14 +371,11 @@ def attacked(side):
 	# pawns: a pawn of this side on t-fwd-1 or t-fwd+1 attacks t
 	fwd = side['fwd']
 	w('mov r2 %d' % side['P'])
-	w('mov r1 r0')
-	step('r1', -(fwd + 1))
-	w('load8 r3 r1')
+	w('load8 r3 r0 %d' % -(fwd + 1))
 	w('cmp r3 r3 r2')
 	w('skipneq r3')
 	w('jmp ' + yes)
-	step('r1', 2)
-	w('load8 r3 r1')
+	w('load8 r3 r0 %d' % -(fwd - 1))
 	w('cmp r3 r3 r2')
 	w('skipneq r3')
 	w('jmp ' + yes)
@@ -368,12 +383,8 @@ def attacked(side):
 		if piece == side['K']:
 			continue
 		w('mov r2 %d' % piece)
-		w('mov r1 r0')
-		cur = 0
 		for o in offs:
-			step('r1', o - cur)
-			cur = o
-			w('load8 r3 r1')
+			w('load8 r3 r0 %d' % o)
 			w('cmp r3 r3 r2')
 			w('skipneq r3')
 			w('jmp ' + yes)
@@ -383,21 +394,18 @@ def attacked(side):
 		w('mov r4 %d' % val)
 		for d in dirs:
 			loop = newLabel(pre + 'Ray')
+			w('load8 r3 r0 %d' % d)
+			w('skip6 r3')
+			w('jmp %sHit' % loop)
 			w('mov r1 r0')
-			for k in range(RAY):
-				step('r1', d)
-				w('load8 r3 r1')
-				w('skip6 r3')
-				w('jmp %sHit' % loop)
-			if RAY < 7:
-				w('label ' + loop)
-				step('r1', d)
-				w('load8 r3 r1')
-				w('skip6 r3')
-				w('jmp %sHit' % loop)
-				w('jmp ' + loop)
-			else:
-				w('jmp %sEnd' % loop)
+			w('load8step r3 r1 %d' % (2 * d))
+			w('skip6 r3')
+			w('jmp %sHit' % loop)
+			w('label ' + loop)
+			w('load8step r3 r1 %d' % d)
+			w('skip6 r3')
+			w('jmp %sHit' % loop)
+			w('jmp ' + loop)
 			w('label %sHit' % loop)
 			w('and r3 r3 r2')
 			w('cmp r3 r3 r4')
@@ -406,12 +414,8 @@ def attacked(side):
 			w('label %sEnd' % loop)
 	# king
 	w('mov r2 %d' % side['K'])
-	w('mov r1 r0')
-	cur = 0
 	for o in KING:
-		step('r1', o - cur)
-		cur = o
-		w('load8 r3 r1')
+		w('load8 r3 r0 %d' % o)
 		w('cmp r3 r3 r2')
 		w('skipneq r3')
 		w('jmp ' + yes)

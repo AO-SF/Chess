@@ -132,7 +132,8 @@ without it). It is the same engine (`core.s`), built with this front end instead
   bishop and a knight, 30 per step towards a corner of the bishop's colour. Mates from 32 won positions each at
   depth 3 (`tests/endgames.py`), with the mop-up alone -> now, which includes the longer repetition history:
   K+P 27 -> 31, K+P with the bare king in the pawn's square 14 -> 26, K+2P 30 -> 32, K+2B 11 -> 17, K+Q 32 -> 32,
-  K+R 29 -> 29, K+B+N 0 -> 0 (not solved). At depth 2 the gains are small. 0.2% more VM instructions a node; +10 +/- 10 Elo
+  K+R 29 -> 29, K+B+N 0 -> 0 (not solved). At depth 2 the gains are small. No more VM instructions a
+  node (1418, against 1421 before, at bench depth 4); +10 +/- 10 Elo
   at 2000 nodes a move (800 games).
   Plus a pawn and king structure score (`struct.s`): passed
   pawns by rank, king files without pawns and the pawn shield are on; doubled, isolated and connected pawns
