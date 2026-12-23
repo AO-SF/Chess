@@ -36,10 +36,9 @@ ab lastQuiet 1 ; for qsearch: 0 if the side to move is known not to be in check,
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
-const RfpMargin 38 ; reverse futility margin per ply of depth
-const FutilityMargin 140 ; depth 1: skip quiet moves when eval+this can't reach alpha
-const DeltaPerRank 252 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
-const DeltaMargin 40
+const RfpMargin 36 ; reverse futility margin per ply of depth
+const FutilityMargin 187 ; depth 1: skip quiet moves when eval+this can't reach alpha
+const DeltaPerRank 280 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
 
 ;
 ; Frame fields are words, big endian: small ones (depth, legal, stage, in check) are read with one load8 of their low byte.
@@ -443,7 +442,7 @@ store8 followPv r3
 skipneq r0 r1
 jmp searchNextFrame ; searched already
 label searchTakeNotPv
-; Delta pruning in qsearch: if even winning the victim (plus DeltaMargin) can't lift the eval to alpha, skip
+; Delta pruning in qsearch: if even winning the victim can't lift the eval to alpha, skip
 ; the move, and the rest too, as they come in MVV order (but not promotions, which gain more)
 skipeq r2 2
 jmp searchTakeMove
@@ -459,8 +458,8 @@ load8 r2 r2 ; victim (Empty for en passant: counts as a pawn)
 mov r3 pieceRankTable
 add r2 r2 r3
 load8 r2 r2
-mul r2 r2 DeltaPerRank
-add r2 r2 DeltaMargin
+mov r3 DeltaPerRank
+mul r2 r2 r3
 mov r5 r4
 inc22 r5
 load16 r3 r5 ; eval
@@ -469,7 +468,7 @@ mov r5 r4
 inc2 r5
 load16 r3 r5 ; alpha
 skipgts r2 r3
-jmp searchStageEnd ; eval+victim+margin<=alpha
+jmp searchStageEnd ; eval+victim<=alpha
 ; Bad captures in qsearch: skip a capture by a piece worth more than its victim when a pawn of the victim's side
 ; guards the square (a cheap stand-in for SEE)
 and r2 r0 119

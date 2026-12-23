@@ -259,6 +259,76 @@ w('jmp rookFilesChanged')
 w('ret')
 w('')
 
+# A king move without a pawn capture: only the king's own terms change. structKingW/B(r0=0x88 square) returns r0=files next to
+# and including the king's without a friendly pawn, r1=pawns in its shield; the change is the to square's less the from
+# square's.
+assert wt('isolated') == [0, 0]
+w("; structKingMoved() - structUpdate for a king move which didn't take a pawn: only that king's own terms change. Uses r0-r5.")
+w('label structKingMoved')
+def accumulateChange(name, sign):
+	# structMg/structEg and the score += sign*r0*weight (r0 can be negative: the product's low 16 bits are right)
+	for v, part in zip(wt(name), ('Mg', 'Eg')):
+		if v:
+			w('mov r5 %d' % u16(v * sign))
+			w('mul r5 r0 r5')
+			w('add %s %s r5' % (('r3', 'r3') if part == 'Mg' else ('r4', 'r4')))
+w('load8 r0 mkPiece')
+w('skip5 r0')
+w('jmp structKingMovedB')
+for c, sign in (('W', 1), ('B', -1)):
+	if c == 'B':
+		w('label structKingMovedB')
+	w('load16 r0 mkMove')
+	w('shr r0 r0 8')
+	w('and r0 r0 119')
+	w('call structKing%s' % c)
+	w('push16 r0')
+	w('push16 r1')
+	w('load16 r0 mkMove')
+	w('and r0 r0 119')
+	w('call structKing%s' % c)
+	w('pop16 r2')
+	w('sub r1 r1 r2')
+	w('pop16 r2')
+	w('sub r0 r0 r2')
+	w('mov r3 0')
+	w('mov r4 0')
+	accumulateChange('kingopen', sign)
+	w('mov r0 r1')
+	accumulateChange('shield', sign)
+	if c == 'W':
+		w('jmp structKingScore')
+w('label structKingScore')
+for acc, part in (('r3', 'Mg'), ('r4', 'Eg')):
+	for v in ('struct', 'score'):
+		w('load16 r0 %s%s' % (v, part))
+		w('add r0 r0 %s' % acc)
+		w('store16 %s%s r0' % (v, part))
+w('ret')
+for c, own, last, step in (('W', 0, 7, 1), ('B', 8, 0, -1)):
+	w('label structKing%s' % c)
+	w('and r2 r0 7')
+	lookup('r2', 'kingSpanTable')
+	w('shr r3 r0 4')
+	w('load8 r0 files%s' % c)
+	w('xor r0 r0 255')
+	w('and r0 r0 r2')
+	pop('r0')
+	w('mov r1 0')
+	w('skipneq r3 %d' % last)
+	w('ret')
+	w('mov r5 pm%d' % own)
+	w('add r3 r3 r5')
+	w('load8 r1 r3 %d' % step)
+	w('and r1 r1 r2')
+	pop('r1')
+	w('load8 r3 r3 %d ; (2 ranks ahead: see structUpdate)' % (2 * step))
+	w('and r3 r3 r2')
+	pop('r3')
+	w('add r1 r1 r3')
+	w('ret')
+w('')
+
 def table(name, f):
 	w('db %s %s' % (name, ','.join(str(f(x)) for x in range(256))))
 

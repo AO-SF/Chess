@@ -39,10 +39,10 @@ enum {
 
 // what can be varied: the evaluation's values and the search's constants (defaults: the assembly's)
 #define PARAMS(X) \
-	X(rfpMargin,38) X(rfpDepth,3) X(futMargin,140) X(futDepth,1) X(deltaRank,252) X(deltaMargin,40) X(standMargin,1400) \
+	X(rfpMargin,36) X(rfpDepth,3) X(futMargin,187) X(futDepth,1) X(deltaRank,280) X(deltaMargin,0) X(standMargin,1400) \
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
 	X(guardSee,1) X(horizonExt,1) \
-	X(timeDiv,19) X(timeInc,137) X(timeSoft,31) X(timeHard,325) X(ramLimit,1500) \
+	X(timeDiv,25) X(timeInc,187) X(timeSoft,33) X(timeHard,450) X(ramLimit,1500) \
 	/* ideas being tried, not in the assembly (off by default) */ \
 	X(lmpDepth,0) X(lmpBase,4) X(lmpMul,4) X(razorDepth,0) X(razorMargin,300) X(razorBase,0) X(razorVerify,1) \
 	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonMate,0) X(lmrDepth,99) X(lmrFrom,4) X(lmrFrom2,10) X(capRed,0) X(quietSort,0) \

@@ -345,6 +345,138 @@ skipeq r1 r2
 jmp rookFilesChanged
 ret
 
+; structKingMoved() - structUpdate for a king move which didn't take a pawn: only that king's own terms change. Uses r0-r5.
+label structKingMoved
+load8 r0 mkPiece
+skip5 r0
+jmp structKingMovedB
+load16 r0 mkMove
+shr r0 r0 8
+and r0 r0 119
+call structKingW
+push16 r0
+push16 r1
+load16 r0 mkMove
+and r0 r0 119
+call structKingW
+pop16 r2
+sub r1 r1 r2
+pop16 r2
+sub r0 r0 r2
+mov r3 0
+mov r4 0
+mov r5 65516
+mul r5 r0 r5
+add r3 r3 r5
+mov r5 65521
+mul r5 r0 r5
+add r4 r4 r5
+mov r0 r1
+mul r5 r0 13
+add r3 r3 r5
+mov r5 65523
+mul r5 r0 r5
+add r4 r4 r5
+jmp structKingScore
+label structKingMovedB
+load16 r0 mkMove
+shr r0 r0 8
+and r0 r0 119
+call structKingB
+push16 r0
+push16 r1
+load16 r0 mkMove
+and r0 r0 119
+call structKingB
+pop16 r2
+sub r1 r1 r2
+pop16 r2
+sub r0 r0 r2
+mov r3 0
+mov r4 0
+mul r5 r0 20
+add r3 r3 r5
+mul r5 r0 15
+add r4 r4 r5
+mov r0 r1
+mov r5 65523
+mul r5 r0 r5
+add r3 r3 r5
+mul r5 r0 13
+add r4 r4 r5
+label structKingScore
+load16 r0 structMg
+add r0 r0 r3
+store16 structMg r0
+load16 r0 scoreMg
+add r0 r0 r3
+store16 scoreMg r0
+load16 r0 structEg
+add r0 r0 r4
+store16 structEg r0
+load16 r0 scoreEg
+add r0 r0 r4
+store16 scoreEg r0
+ret
+label structKingW
+and r2 r0 7
+mov r5 kingSpanTable
+add r2 r2 r5
+load8 r2 r2
+shr r3 r0 4
+load8 r0 filesW
+xor r0 r0 255
+and r0 r0 r2
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r1 0
+skipneq r3 7
+ret
+mov r5 pm0
+add r3 r3 r5
+load8 r1 r3 1
+and r1 r1 r2
+mov r5 popTable
+add r1 r1 r5
+load8 r1 r1
+load8 r3 r3 2 ; (2 ranks ahead: see structUpdate)
+and r3 r3 r2
+mov r5 popTable
+add r3 r3 r5
+load8 r3 r3
+add r1 r1 r3
+ret
+label structKingB
+and r2 r0 7
+mov r5 kingSpanTable
+add r2 r2 r5
+load8 r2 r2
+shr r3 r0 4
+load8 r0 filesB
+xor r0 r0 255
+and r0 r0 r2
+mov r5 popTable
+add r0 r0 r5
+load8 r0 r0
+mov r1 0
+skipneq r3 0
+ret
+mov r5 pm8
+add r3 r3 r5
+load8 r1 r3 -1
+and r1 r1 r2
+mov r5 popTable
+add r1 r1 r5
+load8 r1 r1
+load8 r3 r3 -2 ; (2 ranks ahead: see structUpdate)
+and r3 r3 r2
+mov r5 popTable
+add r3 r3 r5
+load8 r3 r3
+add r1 r1 r3
+ret
+
 ; popTable[x]: bits set in x. adjTable[x]: files next to those in x. freeTable[x]: files neither in x nor
 ; next to them. kingSpanTable[f]: files f-1..f+1.
 db popTable 0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,4,5,5,6,5,6,6,7,5,6,6,7,6,7,7,8

@@ -240,7 +240,8 @@ ret
 ; to square, remove any captured piece, and move the piece on the board and in its list. Then the special
 ; moves: a double push sets the en passant square, en passant removes the pawn behind the to square,
 ; castling moves the rook, and a promotion swaps the pawn for the new piece. Finally flip the side to move.
-aw mkUndo 1
+ab mkUndoHigh 1 ; (the word mkUndo, big endian)
+ab mkUndoLow 1
 label makeMove
 store16 mkMove r0
 mov r1 structDirty
@@ -257,7 +258,7 @@ store16 mkTo r1
 load8 r3 r2 ; r3=piece
 store8 mkPiece r3
 load8 r4 r1 ; r4=captured byte (Empty if none)
-store16 mkUndo r4
+store16 mkUndoHigh r4
 mov r5 epSq
 mov r0 0
 store16 r5 r0
@@ -358,7 +359,7 @@ add r0 r0 r5
 store16 scoreEg r0
 label makeMoveValuesDone
 load8 r3 mkPiece
-load16 r4 mkUndo
+load16 r4 mkUndoHigh
 skip6 r4
 jmp makeMoveCapture
 label makeMoveCaptureDone
@@ -473,7 +474,7 @@ mov r0 r1
 call listRemove
 shl r0 r0 8
 or r0 r0 Empty
-store16 mkUndo r0
+store16 mkUndoHigh r0
 load16 r1 mkTo
 load8 r0 mkPiece
 skip5 r0
@@ -517,15 +518,23 @@ store16 r0 r1
 load8 r0 structDirty
 skipeq r0 0
 call makeMoveStruct
-load16 r0 mkUndo
+load16 r0 mkUndoHigh
 ret
 label makeMoveStruct
-call structUpdate
 load8 r0 mkPiece
 and r0 r0 7
-skipneq r0 6
-jmp zoneKingMoved ; the king moved: the enemy pieces may use other tables now
-ret
+skipeq r0 6
+jmp structUpdate
+; the king moved: only its own terms change, unless it took a pawn
+load8 r0 mkUndoLow
+and r0 r0 7
+skipeq r0 4
+jmp makeMoveStructKing
+call structUpdate
+jmp zoneKingMoved
+label makeMoveStructKing
+call structKingMoved
+jmp zoneKingMoved ; and the enemy pieces may use other tables now
 ; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
 ; record its list index in the undo information
 label makeMoveCapture
@@ -612,7 +621,7 @@ shl r0 r0 8
 load16 r1 mkTo
 load8 r4 r1
 or r0 r0 r4
-store16 mkUndo r0
+store16 mkUndoHigh r0
 pop16 r2
 load8 r3 mkPiece
 jmp makeMoveCaptureDone
@@ -641,7 +650,7 @@ label unmakeMove
 skip3 r0
 jmp unmakePlain
 store16 mkMove r0
-store16 mkUndo r1
+store16 mkUndoHigh r1
 mov r2 stm
 load8 r3 r2
 mov r4 1
@@ -685,7 +694,7 @@ mov r2 bList
 call listMoveSq
 pop16 r1
 ; captured piece
-load16 r0 mkUndo
+load16 r0 mkUndoHigh
 store8 r1 r0
 skip6 r0
 call pawnToggleIf ; a captured pawn back (Empty has bit 6 set)
@@ -799,7 +808,7 @@ mov r1 r0
 mov r0 r2
 call pawnToggle
 pop16 r0
-load16 r1 mkUndo
+load16 r1 mkUndoHigh
 shr r1 r1 8
 jmp listRestore
 label unmakeMoveCapture

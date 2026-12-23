@@ -297,3 +297,7 @@ games), +55 +/- 6 at 600+5 (9000), +68 +/- 32 through the emulator (300). What h
 - A move's score and hash key changes for its two squares are made together, as are a captured piece's (make.s), and
   taking back an ordinary move has its own path.
 - Small fields of the search's stack frame are read with one offset load, and functions called from one place are inline.
+
+The margins and the clock were then tuned again (SPSA, 1.2M games at 180+2): reverse futility 36, futility 187, delta per rank
+280 with no other margin; a budget of clock/25 + 15/8 inc, no new iteration after a third of it, hard limit 4.5 times it. +7 +/- 2
+at 180+2 (40000 games) and +6 +/- 4 at 600+5 (16000); too little to see through the emulator (+2 +/- 26, 300 games).
