@@ -3,11 +3,11 @@
 //     a small UCI loop (position fen, go depth/nodes/wtime.., ramLimit N), for comparing it with the assembly
 //   csim match [games=N] [threads=N] [tc=BASE+INC] [seed=N] [quiet=1] book=FILE [settings of both...] A [settings...] B [settings...]
 //     a match between two versions, in board time. book: a FEN a line. settings: eval=, costs= and the parameters in engine.h
-// Build: gcc -O3 -march=native -o csim main.c -lm -lpthread
+// Build: build.sh (or gcc -O3 -march=native -o csim main.c -lm -lpthread); needs BMI2 (pext)
 #include "engine.h"
 #include "match.h"
 
-static void setting(Params *p, double *cost, char *a) {
+static void setting(Params *p, uint32_t *cost, char *a) {
 	char name[32]; char *q=strchr(a,'='); size_t n=q?(size_t)(q-a):0;
 	if (!strncmp(a,"eval=",5)) evalLoad(p,q+1);
 	else if (!strncmp(a,"costs=",6)) costsLoad(cost,q+1);
@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
 			if ((q=strstr(line,"nodes "))) e.nodeLimit=atoi(q+6);
 			if ((q=strstr(line,e.stm?"btime ":"wtime "))) { int t=atoi(q+6), i=0; if ((q=strstr(line,e.stm?"binc ":"winc "))) i=atoi(q+5); setClock(&e,t,i); }
 			rootSearch(&e);
-			if (counters) { printf("counters"); for (int i=0;i<CMax;++i) printf(" %llu",(unsigned long long)e.cnt[i]); putchar('\n'); }
+			if (counters) { printf("counters"); for (int i=0;i<CMax;++i) printf(" %u",e.cnt[i]); putchar('\n'); }
 			fflush(stdout);
 		} else if (!strncmp(line,"ramLimit ",9)) p.ramLimit=atoi(line+9);
 		else if (!strcmp(line,"quit")) break;

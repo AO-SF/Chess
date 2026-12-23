@@ -8,7 +8,7 @@
 #include <pthread.h>
 #include <time.h>
 
-typedef struct { Params p; double cost[CMax]; } Side;
+typedef struct { Params p; uint32_t cost[CMax]; } Side;
 typedef struct { int games, threads, tc, inc, quiet; uint64_t seed; char **book; int bookN; Side s[2]; FILE *log; } Match;
 static Match M;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;

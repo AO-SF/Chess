@@ -218,14 +218,14 @@ piece-square gain (an insertion sort, from depth 2 or 3) all scored 50.0-50.2% (
 ## The C engine (for tuning)
 
 `tools/csim` is the engine again in C, searching exactly the same tree (move order, 16 bit hash clashes and the RAM limit
-included), so that ideas can be tried over far more games than the emulator allows: ~3.3M nodes/s a core, ~190 games/s a core at
+included), so that ideas can be tried over far more games than the emulator allows: ~5M nodes/s a core, ~300 games/s a core at
 120+1 in board time, against about 0.5 through the emulator. The assembly is the real engine: `tests/csim.py` checks
 that the two give the same scores, node counts, PVs and RAM use, so a change to the search or evaluation has to be made
 in both.
 
-    cd tools/csim; gcc -O3 -march=native -o csim main.c -lm -lpthread
-    ./evalfile.py > now.eval                       # the evaluation, from tables.s and evalweights.json
+    cd tools/csim; ./evalfile.py > now.eval        # the evaluation, from tables.s and evalweights.json
     ./openings.py 8moves_v3.pgn > book.fen
+    ./build.sh csim book.fen now.eval              # (optimised with a profile; needs a CPU with BMI2)
     ./csim match games=20000 threads=2 tc=120+1 book=book.fen eval=now.eval costs=costs.txt A rfpMargin=100 B
 
 The settings (`PARAMS` in `engine.h`) and the evaluation can differ between A and B. Time is board time: each kind of

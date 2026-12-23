@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <immintrin.h>
 
 typedef uint16_t Move;
 #define INLINE static inline __attribute__((always_inline))
@@ -22,6 +23,7 @@ typedef uint16_t Move;
 enum { B=1, R=2, Q=3, P=4, N=5, K=6, White=32, Black=24, Empty=64 };
 enum { FlagDouble=0x0008, FlagEp=0x0088, FlagCastle=0x8008, FlagPromo=0x0808 };
 enum { Inf=32000, Mate=30000, MateNear=29800, MaxPly=40, PvPlies=8, KillerPlies=16, HistMax=16, HashSide=23387 };
+enum { NodeMsMax=100 }; // more board time than any node takes (they average ~14 ms)
 enum { StackBase=0x822B }; // lineBuf's address, where the search's stack starts (build.sh --verbose shows it)
 
 // the kinds of work counted for the cost model
@@ -62,37 +64,77 @@ typedef struct { State st; uint8_t cap, capIdx; } Undo;
 typedef struct Frame { struct Frame *up; int stage, incheck, eval, legal; uint16_t key; Move pv; } Frame;
 
 typedef struct {
-	const Params *p; const double *costs;
+	const Params *p; const uint32_t *costs;
 	uint8_t mem[256], *b;  // the board, with off-board zeros around it (and in the 0x88 holes)
 	uint8_t idx[128];      // each piece's place in its list
 	uint8_t list[2][17], count[2]; // [0] white, [1] black; the king first
-	uint8_t pm[16];        // pawn masks by rank, white's then black's
+	uint64_t bb[16], occ[2]; // the same as bitboards (a1 = bit 0): by piece&15, and by side (white, black)
 	int stm;
 	State s;
 	uint16_t hist[HistMax]; int histCount;
 	// search
+	uint32_t timeNode; // no need to look at the clock before this many nodes
 	int ply, stop, tick, followPv, hashOff, ramMax, ramLimit, depthLimit;
 	uint32_t nodes, nodeLimit; int timeLimit, softLimit;
 	Move killers[KillerPlies][2], pv[PvPlies+1][PvPlies+1];
 	Move rootBest; int rootScore, rootDepth;
 	int verbose;
-	uint64_t cnt[CMax];
+	uint32_t cnt[CMax];
 } Engine;
 
 static uint16_t keyTable[16][128];
 static uint8_t castleMask[128], rankOf[65], mopCentre[128], kbn[128], popT[256], freeT[256], spanT[8];
-static double costsDefault[CMax]; // us each
+static uint32_t costsDefault[CMax]; // 1/64 us each
+
+// Sliders by table (pext): the attacks and, for the cost model, the number of steps the assembly takes to walk the four rays
+// (steps[] is as if the last square of each ray, ends, were occupied: one more for each reached that isn't)
+typedef struct { uint64_t mask, ends; const uint64_t *att; const uint8_t *steps; } Slider;
+static Slider sliderT[2][64]; // [0] diagonal, [1] files and ranks
+static uint64_t diagRay[64][4]; // the squares on each diagonal ray, in RayD's order
+static uint64_t knightBB[64], kingBB[64], pawnFrom[2][64]; // pawnFrom: squares side c's pawns attack this one from
 #define COUNT(k,n) (e->cnt[C##k]+=(n))
 
 INLINE int pack(int mg, int eg) { return mg*65536+eg; }
 INLINE int egOf(int32_t s) { return (int16_t)s; }
 INLINE int mgOf(int32_t s) { return (s+0x8000)>>16; }
+INLINE int s64(int s) { return (s+(s&7))>>1; } // 0x88 square to 0-63
+INLINE uint64_t bit(int s) { return 1ull<<s64(s); }
 INLINE int cheb(int a, int b) { int f=abs((a&7)-(b&7)), r=abs((a>>4)-(b>>4)); return f>r?f:r; }
 
+static uint64_t slide(int s, uint64_t occ, int orth, int *steps) {
+	static const int D[2][4][2]={{{1,1},{1,-1},{-1,1},{-1,-1}},{{1,0},{-1,0},{0,1},{0,-1}}}; uint64_t a=0; *steps=0;
+	for (int i=0;i<4;++i) for (int r=s/8,f=s%8;;) {
+		r+=D[orth][i][0]; f+=D[orth][i][1]; ++*steps;
+		if (r<0 || r>7 || f<0 || f>7) break;
+		a|=1ull<<(r*8+f); if (occ>>(r*8+f)&1) break;
+	}
+	return a;
+}
+static void initSliders(void) {
+	int n;
+	for (int o=0;o<2;++o) for (int s=0;s<64;++s) {
+		uint64_t m=0, edge=0; // the squares that matter: the last of each ray doesn't
+		uint64_t all=slide(s,0,o,&n);
+		for (int q=0;q<64;++q) if (all>>q&1) { int r=q/8, f=q%8; if (((r==0||r==7) && r!=s/8) || ((f==0||f==7) && f!=s%8)) edge|=1ull<<q; }
+		m=all&~edge;
+		int k=__builtin_popcountll(m); uint64_t *a=malloc(sizeof *a<<k); uint8_t *t=malloc(1<<k);
+		for (int i=0;i<1<<k;++i) { a[i]=slide(s,_pdep_u64(i,m)|edge,o,&n); t[i]=n; }
+		sliderT[o][s]=(Slider){m,edge,a,t};
+	}
+	for (int s=0;s<64;++s) for (int q=0;q<64;++q) {
+		int r=q/8-s/8, f=abs(q%8-s%8), a=abs(r);
+		if ((a==1&&f==2)||(a==2&&f==1)) knightBB[s]|=1ull<<q;
+		if (q!=s && a<=1 && f<=1) kingBB[s]|=1ull<<q;
+		if (r && f==a) diagRay[s][(r<0)*2+((q%8>s%8)^(r<0))]|=1ull<<q;
+		if (f==1 && r==-1) pawnFrom[0][s]|=1ull<<q;
+		if (f==1 && r==1) pawnFrom[1][s]|=1ull<<q;
+	}
+}
 static void initTables(void) {
+	initSliders();
 	for (int p=0;p<16;++p) for (int s=0;s<128;++s) {
-		uint16_t k=(p<<8)+0x8100+s;
-		k*=40503; k^=k>>7; k*=40503; k^=k>>9; keyTable[p][s]=k;
+		uint16_t k=(p<<8)+0x8100+s; // (products are made unsigned, to wrap)
+		k=k*40503u; k^=k>>7; k=k*40503u; k^=k>>9; keyTable[p][s]=k;
 	}
 	memset(castleMask,15,128);
 	castleMask[0x04]=15&~3; castleMask[0x00]=15&~2; castleMask[0x07]=15&~1;
@@ -113,25 +155,26 @@ static void initTables(void) {
 INLINE int side(int pc) { return pc&White?0:1; }
 INLINE int32_t pst(const Engine *e, int pc, int sq) { return e->p->pst[pc&White?e->s.zw:e->s.zb][pc&15][sq]; }
 
-static int32_t structScore(const Engine *e) {
-	const Params *p=e->p; const uint8_t *pm=e->pm; int32_t s=0; int o,x,k,span;
-	o=pm[1]|pm[2]|pm[3]|pm[4]|pm[5]|pm[6]; k=e->list[0][0]; span=spanT[k&7]; k>>=4;
-	s+=p->kingopen*popT[~o&span];
-	if (k!=7) s+=p->shield*(popT[pm[k+1]&span]+popT[pm[k+2]&span]);
-	s+=p->passed[6]*popT[pm[6]];
-	for (x=0,o=5;o>=1;--o) { x|=pm[8+o+1]; if (pm[o]) s+=p->passed[o]*popT[pm[o]&freeT[x]]; }
-	o=pm[9]|pm[10]|pm[11]|pm[12]|pm[13]|pm[14]; k=e->list[1][0]; span=spanT[k&7]; k>>=4;
-	s-=p->kingopen*popT[~o&span];
-	if (k!=0) s-=p->shield*(popT[pm[8+k-1]&span]+popT[pm[8+k-2]&span]);
-	s-=p->passed[6]*popT[pm[9]];
-	for (x=0,o=2;o<=6;++o) { x|=pm[o-1]; if (pm[8+o]) s-=p->passed[7-o]*popT[pm[8+o]&freeT[x]]; }
+// one side's structure; own and enemy pawns and the king as seen from white's side (black's flipped with bswap)
+INLINE int32_t structSide(const Params *p, uint64_t own, uint64_t enemy, int k) {
+	int span=spanT[k&7], x=own|own>>32, r=k>>4; int32_t s; uint64_t f, q;
+	x|=x>>16; x|=x>>8;
+	s=p->kingopen*popT[~x&span&255];
+	if (r!=7) s+=p->shield*__builtin_popcountll((own>>8*(r+1))&(uint64_t)(span|span<<8));
+	f=enemy>>8; f|=f>>8; f|=f>>16; f|=f>>32; // the squares behind enemy pawns, then those beside them
+	f|=(f&~0x0101010101010101ull)>>1|(f&~0x8080808080808080ull)<<1;
+	for (q=own&~f;q;q&=q-1) s+=p->passed[__builtin_ctzll(q)>>3];
 	return s;
+}
+static int32_t structScore(const Engine *e) {
+	uint64_t w=e->bb[P], b=e->bb[P+8];
+	return structSide(e->p,w,b,e->list[0][0])-structSide(e->p,__builtin_bswap64(b),__builtin_bswap64(w),e->list[1][0]^0x70);
 }
 static void structUpdate(Engine *e) {
 	int32_t s=structScore(e); COUNT(Struct,1);
 	e->s.score+=s-e->s.strct; e->s.strct=s;
 }
-INLINE void pawnToggle(Engine *e, int pc, int sq) { e->pm[(pc&8)+(sq>>4)]^=1<<(sq&7); }
+INLINE void toggle(Engine *e, int pc, uint64_t b) { e->bb[pc&15]^=b; e->occ[side(pc)]^=b; }
 
 // the king of side c has moved: the other side's pieces may use other tables now
 static void zoneKingMoved(Engine *e, int c) {
@@ -161,11 +204,13 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 	if (e->s.castle) e->s.castle&=castleMask[from]&castleMask[to];
 	e->s.score+=pst(e,pc,to)-pst(e,pc,from);
 	key=keyTable[pc&15][from]^keyTable[pc&15][to];
-	if (t==P) { pawnToggle(e,pc,from); pawnToggle(e,pc,to); dirty=1; } else if (t==K) dirty=1;
+	toggle(e,pc,bit(from)|bit(to));
+	dirty=t==P || t==K;
 	if (cap!=Empty) {
 		COUNT(Capture,1);
 		key^=keyTable[cap&15][to]; e->s.score-=pst(e,cap,to); e->s.phase-=p->phase[cap&15];
-		if ((cap&7)==P) { pawnToggle(e,cap,to); dirty=1; } else if ((cap&7)==K) dirty=1;
+		toggle(e,cap,bit(to));
+		dirty|=(cap&7)==P || (cap&7)==K;
 		listRemove(e,to,!c,u);
 	} else COUNT(Quiet,1);
 	e->b[from]=Empty; e->b[to]=pc;
@@ -176,16 +221,17 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 		if (kind==FlagDouble) e->s.ep=to^16;
 		else if (kind==FlagEp) {
 			int s=c?to+16:to-16, v=e->b[s];
-			key^=keyTable[v&15][s]; e->s.score-=pst(e,v,s); e->s.phase-=p->phase[v&15]; pawnToggle(e,v,s);
+			key^=keyTable[v&15][s]; e->s.score-=pst(e,v,s); e->s.phase-=p->phase[v&15]; toggle(e,v,bit(s));
 			listRemove(e,s,!c,u); e->b[s]=Empty;
 		} else if (kind==FlagCastle) {
 			int rf=to&4?to+1:to-2, rt=to&4?to-1:to+1, r=e->b[rf];
 			key^=keyTable[r&15][rf]^keyTable[r&15][rt]; e->s.score+=pst(e,r,rt)-pst(e,r,rf);
+			toggle(e,r,bit(rf)|bit(rt));
 			e->b[rf]=Empty; e->b[rt]=r; e->list[c][e->idx[rt]=e->idx[rf]]=rt;
 		} else {
 			static const uint8_t promo[4]={Q,R,B,N};
 			int n=(pc&0x38)|promo[(m>>7&1)|(m>>14&2)];
-			e->b[to]=n; pawnToggle(e,pc,to);
+			e->b[to]=n; toggle(e,pc,bit(to)); toggle(e,n,bit(to));
 			key^=keyTable[pc&15][to]^keyTable[n&15][to];
 			e->s.score+=pst(e,n,to)-pst(e,pc,to); e->s.phase+=p->phase[n&15]-p->phase[pc&15];
 		}
@@ -198,17 +244,18 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 static void unmakeMove(Engine *e, Move m, const Undo *u) {
 	int from=(m>>8)&0x77, to=m&0x77, pc=e->b[to], c;
 	e->stm^=1; c=e->stm;
-	if ((pc&7)==P) pawnToggle(e,pc,to);
+	toggle(e,pc,bit(to));
 	if ((m&8) && (m&0x0800)) pc=(pc&0x38)|P;
-	e->b[from]=pc; if ((pc&7)==P) pawnToggle(e,pc,from);
+	e->b[from]=pc; toggle(e,pc,bit(from));
 	e->list[c][e->idx[from]=e->idx[to]]=from;
 	e->b[to]=u->cap;
-	if (u->cap!=Empty) { if ((u->cap&7)==P) pawnToggle(e,u->cap,to); listRestore(e,to,!c,u->capIdx); }
+	if (u->cap!=Empty) { toggle(e,u->cap,bit(to)); listRestore(e,to,!c,u->capIdx); }
 	else if (m&8) {
 		int kind=m&0x8888;
-		if (kind==FlagEp) { int s=c?to+16:to-16, v=c?White|P:Black|P; e->b[s]=v; pawnToggle(e,v,s); listRestore(e,s,!c,u->capIdx); }
+		if (kind==FlagEp) { int s=c?to+16:to-16, v=c?White|P:Black|P; e->b[s]=v; toggle(e,v,bit(s)); listRestore(e,s,!c,u->capIdx); }
 		else if (kind==FlagCastle) {
 			int rf=to&4?to+1:to-2, rt=to&4?to-1:to+1;
+			toggle(e,e->b[rt],bit(rf)|bit(rt));
 			e->b[rf]=e->b[rt]; e->b[rt]=Empty; e->list[c][e->idx[rf]=e->idx[rt]]=rf;
 		}
 	}
@@ -220,54 +267,73 @@ static void unmakeMove(Engine *e, Move m, const Undo *u) {
 static const int8_t KnightD[8]={33,31,18,14,-14,-18,-31,-33}, KingD[8]={17,16,15,1,-1,-15,-16,-17};
 static const int8_t RayD[8]={15,17,-15,-17,16,1,-1,-16}; // diagonals, then files and ranks
 
-// is square t attacked by side c?
-static int attacked(Engine *e, int t, int c) {
-	const uint8_t *b=e->b+t; int fl=c?Black:White, fwd=c?-16:16, steps=0, r=1;
-	COUNT(Attack,1);
-	if (b[-(fwd+1)]==(fl|P) || b[-(fwd-1)]==(fl|P)) return 1;
-	for (int i=0;i<8;++i) if (b[KnightD[i]]==(fl|N)) return 1;
-	int own=c?16:32;
+INLINE int sliderSteps(const Slider *t, unsigned i, uint64_t occ) { return t->steps[i]+__builtin_popcountll(t->att[i]&t->ends&~occ); }
+INLINE unsigned sliderAt(const Slider *t, uint64_t occ) { return _pext_u64(occ,t->mask); }
+// how many ray steps the assembly takes to find the slider attacking t (it stops there)
+static __attribute__((noinline)) int attackSteps(const Engine *e, int t, int c) {
+	const uint8_t *b=e->b+t; int steps=0, own=c?16:32;
 	for (int i=0;i<8;++i) {
 		int d=RayD[i]; const uint8_t *q=b+d; ++steps;
 		while (*q==Empty) { q+=d; ++steps; }
-		if ((*q&own) && !(*q&4) && (*q&(i<4?1:2))) goto done;
+		if ((*q&own) && !(*q&4) && (*q&(i<4?1:2))) break;
 	}
-	for (int i=0;i<8;++i) if (b[KingD[i]]==(fl|K)) goto done;
-	r=0;
-done:
-	COUNT(AttackStep,steps);
-	return r;
+	return steps;
+}
+// is square t attacked by side c?
+INLINE int attacked(Engine *e, int t, int c) {
+	int s=s64(t); const uint64_t *p=e->bb+8*c;
+	COUNT(Attack,1);
+	if ((pawnFrom[c][s]&p[P]) | (knightBB[s]&p[N])) return 1;
+	uint64_t occ=e->occ[0]|e->occ[1]; const Slider *d=&sliderT[0][s], *o=&sliderT[1][s]; unsigned i=sliderAt(d,occ), j=sliderAt(o,occ);
+	if ((d->att[i]&(p[B]|p[Q])) | (o->att[j]&(p[R]|p[Q]))) { COUNT(AttackStep,attackSteps(e,t,c)); return 1; }
+	COUNT(AttackStep,sliderSteps(d,i,occ)+sliderSteps(o,j,occ));
+	return (kingBB[s]&p[K])!=0;
 }
 INLINE int kingAttacked(Engine *e, int c) { return attacked(e,e->list[c][0],!c); }
 INLINE int sideInCheck(Engine *e) { return kingAttacked(e,e->stm); }
 
+INLINE int s88(int s) { return s+(s&56); } // 0-63 to 0x88
+// The assembly goes through the piece list; here the pieces with something to capture are found first, and only they are
+// gone through (in list order). For a knight, king, rook or queen's files and ranks, its order of directions is the targets'
+// from the highest square down.
 INLINE Move *genCapsSide(Engine *e, Move *o, const int c) {
-	const uint8_t *b=e->b, *l=e->list[c]; const int en=c?White:16, fwd=c?-16:16; Move *start=o; int leap=0, pawn=0, ray=0, step=0;
-	for (;*l!=255;++l) {
-		int s=*l, pc=b[s]; Move f=s<<8;
-		if (pc&4) {
-			if (pc&1) { ++leap; for (int i=0;i<8;++i) { int t=s+KnightD[i]; if (b[t]&en) *o++=f|t; } }
-			else if (pc&2) { ++leap; for (int i=0;i<8;++i) { int t=s+KingD[i]; if (b[t]&en) *o++=f|t; } }
-			else {
-				++pawn;
-				if (c?s<0x20:s>=0x60) {
-					const int off[3]={fwd-1,fwd,fwd+1};
-					for (int i=0;i<3;++i) if (b[s+off[i]]&(i==1?Empty:en)) {
-						Move m=f|(s+off[i]); *o++=m|0x0808; *o++=m|0x0888; *o++=m|0x8808; *o++=m|0x8888;
-					}
-				} else { if (b[s+fwd-1]&en) *o++=f|(s+fwd-1); if (b[s+fwd+1]&en) *o++=f|(s+fwd+1); }
-			}
-		} else {
-			int i=pc&1?0:4, n=pc&2?8:4; ray+=n-i;
-			for (;i<n;++i) { int d=RayD[i], t=s+d; ++step; while (b[t]==Empty) { t+=d; ++step; } if (b[t]&en) *o++=f|t; }
+	const uint8_t *b=e->b; const int en=c?White:16, fwd=c?-16:16; Move *start=o; int step=0;
+	const uint64_t *p=e->bb+8*c, enemy=e->occ[!c], occ=enemy|e->occ[c], notA=~0x0101010101010101ull, notH=~0x8080808080808080ull;
+	const uint64_t last=c?0xFF00ull:0xFF000000000000ull;
+	uint64_t att[16], q; unsigned from=0; // the targets of each piece, by list index
+	for (q=p[N];q;q&=q-1) { int s=__builtin_ctzll(q); uint64_t a=knightBB[s]&enemy; if (a) { int i=e->idx[s88(s)]; att[i]=a; from|=1u<<i; } }
+	{ uint64_t a=kingBB[s64(e->list[c][0])]&enemy; if (a) { att[0]=a; from|=1; } }
+	q=c?((enemy&notA)<<7|(enemy&notH)<<9)&p[P]:((enemy&notA)>>9|(enemy&notH)>>7)&p[P]; // pawns with a capture
+	q|=p[P]&last;
+	for (;q;q&=q-1) from|=1u<<e->idx[s88(__builtin_ctzll(q))];
+	uint64_t diag[16], dg=p[B]|p[Q], og=p[R]|p[Q];
+	for (q=dg|og;q;q&=q-1) {
+		int s=__builtin_ctzll(q); uint64_t v=q&-q, x=0, y=0;
+		if (dg&v) { const Slider *t=&sliderT[0][s]; unsigned j=sliderAt(t,occ); step+=sliderSteps(t,j,occ); x=t->att[j]&enemy; }
+		if (og&v) { const Slider *t=&sliderT[1][s]; unsigned j=sliderAt(t,occ); step+=sliderSteps(t,j,occ); y=t->att[j]&enemy; }
+		if (x|y) { int i=e->idx[s88(s)]; diag[i]=x; att[i]=y; from|=1u<<i; }
+	}
+	for (;from;from&=from-1) {
+		int i=__builtin_ctz(from), s=e->list[c][i], pc=b[s]&7; Move f=s<<8;
+		if (pc==P) {
+			if (c?s<0x20:s>=0x60) {
+				const int off[3]={fwd-1,fwd,fwd+1};
+				for (int k=0;k<3;++k) if (b[s+off[k]]&(k==1?Empty:en)) {
+					Move m=f|(s+off[k]); *o++=m|0x0808; *o++=m|0x0888; *o++=m|0x8808; *o++=m|0x8888;
+				}
+			} else { if (b[s+fwd-1]&en) *o++=f|(s+fwd-1); if (b[s+fwd+1]&en) *o++=f|(s+fwd+1); }
+			continue;
 		}
+		if (!(pc&4) && diag[i]) for (int k=0;k<4;++k) { uint64_t a=diag[i]&diagRay[s64(s)][k]; if (a) *o++=f|s88(__builtin_ctzll(a)); }
+		for (uint64_t a=att[i];a;) { int t=63-__builtin_clzll(a); a^=1ull<<t; *o++=f|s88(t); }
 	}
 	if (e->s.ep) {
 		int t=e->s.ep, pc=c?Black|P:White|P, s=t-(fwd-1);
 		if (b[s]==pc) *o++=(s<<8)|t|FlagEp;
 		s-=2; if (b[s]==pc) *o++=(s<<8)|t|FlagEp;
 	}
-	COUNT(GenCaps,1); COUNT(Leaper,leap); COUNT(Pawn,pawn); COUNT(Ray,ray); COUNT(RayStep,step); COUNT(CapMove,o-start);
+	COUNT(GenCaps,1); COUNT(Leaper,__builtin_popcountll(p[N])+1); COUNT(Pawn,__builtin_popcountll(p[P]));
+	COUNT(Ray,4*(__builtin_popcountll(dg)+__builtin_popcountll(og))); COUNT(RayStep,step); COUNT(CapMove,o-start);
 	return o;
 }
 INLINE Move *genQuietsSide(Engine *e, Move *o, const int c, int inCheck) {
@@ -349,8 +415,8 @@ static int evaluate(Engine *e) {
 // ---- search (search.s, order.s, pv.s, history.s) ----
 
 static int elapsed(const Engine *e) { // ms, as the board's 16 ms clock would show
-	double t=0; for (int i=0;i<CMax;++i) t+=e->cnt[i]*e->costs[i];
-	return (int)(t/1000)&~15;
+	uint64_t t=0; for (int i=0;i<CMax;++i) t+=(uint64_t)e->cnt[i]*e->costs[i];
+	return (int)(t/64000)&~15;
 }
 static void nodeTick(Engine *e, int sp) {
 	if (sp+6>e->ramMax) e->ramMax=sp+6;
@@ -358,7 +424,10 @@ static void nodeTick(Engine *e, int sp) {
 	if (--e->tick) return;
 	e->tick=4;
 	if (e->nodeLimit && e->nodes>=e->nodeLimit) { e->stop=1; return; }
-	if (e->timeLimit && elapsed(e)>=e->timeLimit) e->stop=1;
+	if (e->timeLimit && e->nodes>=e->timeNode) {
+		int left=e->timeLimit-elapsed(e);
+		if (left<=0) e->stop=1; else e->timeNode=e->nodes+left/NodeMsMax;
+	}
 }
 static int repetition(Engine *e, uint16_t key, const Frame *up) {
 	int p=e->ply;
@@ -599,7 +668,7 @@ static void rootSearch(Engine *e) {
 	memset(e->cnt,0,sizeof e->cnt); memset(e->killers,0,sizeof e->killers);
 	e->pv[0][0]=0; e->stop=0; e->ply=0; e->nodes=0; e->tick=4; e->rootBest=0; e->ramMax=base; e->rootScore=0;
 	e->ramLimit=0x8000+e->p->ramLimit-200; e->rootDepth=0;
-	COUNT(Const,1);
+	e->timeNode=0; COUNT(Const,1);
 	n=legalMoves(e,l);
 	if (!n) goto done;
 	e->rootBest=l[0];
@@ -611,7 +680,7 @@ static void rootSearch(Engine *e) {
 		for (int i=0;i<n;++i) {
 			Undo u; int v;
 			COUNT(RootMove,1);
-			e->followPv=i==0; e->hashOff=0;
+			e->followPv=i==0 && e->rootDepth>1; e->hashOff=0;
 			makeMove(e,l[i],&u); e->ply=1;
 			if (alpha==-Inf) v=-search(e,-Inf,Inf,e->rootDepth-1,sp,NULL);
 			else {
@@ -661,7 +730,7 @@ static void histPush(Engine *e) {
 static void place(Engine *e, int s, int pc) { int c=side(pc); e->idx[s]=e->count[c]; e->list[c][e->count[c]++]=s; }
 static void setFen(Engine *e, const Params *p, const char *fen) {
 	static const char L[]=" brqpnk"; int f=0, r=7; const char *q=fen;
-	int v=e->verbose; const double *co=e->costs; memset(e,0,sizeof *e); e->verbose=v; e->costs=co?co:costsDefault; e->p=p; e->b=e->mem+64;
+	int v=e->verbose; const uint32_t *co=e->costs; memset(e,0,sizeof *e); e->verbose=v; e->costs=co?co:costsDefault; e->p=p; e->b=e->mem+64;
 	for (int s=0;s<128;++s) if (!(s&0x88)) e->b[s]=Empty;
 	memset(e->list,255,sizeof e->list);
 	for (;*q && *q!=' ';++q) {
@@ -679,7 +748,7 @@ static void setFen(Engine *e, const Params *p, const char *fen) {
 	e->s.zw=p->zone[e->list[1][0]]; e->s.zb=p->zone[e->list[0][0]^0x70];
 	for (int s=0;s<128;++s) if (e->b[s]&48) {
 		int pc=e->b[s]; e->s.score+=pst(e,pc,s); e->s.phase+=p->phase[pc&15]; e->s.key^=keyTable[pc&15][s];
-		if ((pc&7)==P) pawnToggle(e,pc,s);
+		toggle(e,pc,bit(s));
 	}
 	e->s.strct=structScore(e); e->s.score+=e->s.strct;
 	histPush(e);
@@ -723,7 +792,7 @@ static void evalLoad(Params *p, const char *path) {
 	}
 	fclose(f);
 }
-static void costsLoad(double *costs, const char *path) {
+static void costsLoad(uint32_t *costs, const char *path) {
 	static const char *names[]={
 #define X(n) #n,
 	COUNTERS(X)
@@ -731,7 +800,7 @@ static void costsLoad(double *costs, const char *path) {
 	};
 	FILE *f=fopen(path,"r"); char w[32]; double v;
 	if (!f) { fprintf(stderr,"can't open %s\n",path); exit(1); }
-	while (fscanf(f,"%31s %lf",w,&v)==2) for (int i=0;i<CMax;++i) if (!strcmp(w,names[i])) costs[i]=v;
+	while (fscanf(f,"%31s %lf",w,&v)==2) for (int i=0;i<CMax;++i) if (!strcmp(w,names[i])) costs[i]=v*64+.5;
 	fclose(f);
 }
 #endif

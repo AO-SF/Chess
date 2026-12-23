@@ -15,7 +15,7 @@ rng = random.Random(int(args[1]) if len(args) > 1 else 1)
 engine = args[2] if len(args) > 2 else os.path.join(here, 'chess')
 tmp = tempfile.mkdtemp()
 csim = os.path.join(tmp, 'csim')
-subprocess.run(['gcc', '-O2', '-o', csim, os.path.join(here, 'tools/csim/main.c'), '-lm', '-lpthread'], check=True)
+subprocess.run(['gcc', '-O2', '-march=native', '-o', csim, os.path.join(here, 'tools/csim/main.c'), '-lm', '-lpthread'], check=True)
 if not any(p.startswith('eval=') for p in params):
 	with open(os.path.join(tmp, 'eval'), 'w') as f:
 		subprocess.run([sys.executable, os.path.join(here, 'tools/csim/evalfile.py'), here], stdout=f, check=True)
