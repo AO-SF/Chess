@@ -35,6 +35,7 @@ load8 r0 pm5
 or r2 r2 r0
 load8 r0 pm6
 or r2 r2 r0
+store8 newFilesW r2
 load8 r0 wList ; king square
 and r1 r0 7
 mov r5 kingSpanTable
@@ -45,9 +46,9 @@ and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 22
+mul r5 r0 20
 sub r3 r3 r5
-mul r5 r0 14
+mul r5 r0 15
 sub r4 r4 r5
 load8 r0 wList ; king square again
 shr r0 r0 4
@@ -68,7 +69,7 @@ mov r5 popTable
 add r2 r2 r5
 load8 r2 r2
 add r0 r0 r2
-mul r5 r0 14
+mul r5 r0 13
 add r3 r3 r5
 mul r5 r0 13
 sub r4 r4 r5
@@ -79,9 +80,9 @@ jmp structWPassed6
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 78
+mul r5 r0 96
 add r3 r3 r5
-mov r5 290
+mov r5 258
 mul r5 r0 r5
 add r4 r4 r5
 label structWPassed6
@@ -98,9 +99,9 @@ jmp structWPassed5
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 4
-sub r3 r3 r5
-mul r5 r0 169
+mul r5 r0 8
+add r3 r3 r5
+mul r5 r0 163
 add r4 r4 r5
 label structWPassed5
 load8 r0 pm13
@@ -117,9 +118,9 @@ jmp structWPassed4
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 4
+mul r5 r0 5
 add r3 r3 r5
-mul r5 r0 105
+mul r5 r0 104
 add r4 r4 r5
 label structWPassed4
 load8 r0 pm12
@@ -136,9 +137,9 @@ jmp structWPassed3
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 11
+mul r5 r0 10
 sub r3 r3 r5
-mul r5 r0 56
+mul r5 r0 55
 add r4 r4 r5
 label structWPassed3
 load8 r0 pm11
@@ -155,9 +156,7 @@ jmp structWPassed2
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 3
-sub r3 r3 r5
-mul r5 r0 15
+mul r5 r0 14
 add r4 r4 r5
 label structWPassed2
 load8 r0 pm10
@@ -174,8 +173,6 @@ jmp structWPassed1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 2
-add r3 r3 r5
 mul r5 r0 8
 add r4 r4 r5
 label structWPassed1
@@ -191,6 +188,7 @@ load8 r0 pm13
 or r2 r2 r0
 load8 r0 pm14
 or r2 r2 r0
+store8 newFilesB r2
 load8 r0 bList ; king square
 and r1 r0 7
 mov r5 kingSpanTable
@@ -201,9 +199,9 @@ and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 22
+mul r5 r0 20
 add r3 r3 r5
-mul r5 r0 14
+mul r5 r0 15
 add r4 r4 r5
 load8 r0 bList ; king square again
 shr r0 r0 4
@@ -224,7 +222,7 @@ mov r5 popTable
 add r2 r2 r5
 load8 r2 r2
 add r0 r0 r2
-mul r5 r0 14
+mul r5 r0 13
 sub r3 r3 r5
 mul r5 r0 13
 add r4 r4 r5
@@ -235,9 +233,9 @@ jmp structBPassed1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 78
+mul r5 r0 96
 sub r3 r3 r5
-mov r5 290
+mov r5 258
 mul r5 r0 r5
 sub r4 r4 r5
 label structBPassed1
@@ -254,9 +252,9 @@ jmp structBPassed2
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 4
-add r3 r3 r5
-mul r5 r0 169
+mul r5 r0 8
+sub r3 r3 r5
+mul r5 r0 163
 sub r4 r4 r5
 label structBPassed2
 load8 r0 pm2
@@ -273,9 +271,9 @@ jmp structBPassed3
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 4
+mul r5 r0 5
 sub r3 r3 r5
-mul r5 r0 105
+mul r5 r0 104
 sub r4 r4 r5
 label structBPassed3
 load8 r0 pm3
@@ -292,9 +290,9 @@ jmp structBPassed4
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 11
+mul r5 r0 10
 add r3 r3 r5
-mul r5 r0 56
+mul r5 r0 55
 sub r4 r4 r5
 label structBPassed4
 load8 r0 pm4
@@ -311,9 +309,7 @@ jmp structBPassed5
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 3
-add r3 r3 r5
-mul r5 r0 15
+mul r5 r0 14
 sub r4 r4 r5
 label structBPassed5
 load8 r0 pm5
@@ -332,8 +328,6 @@ jmp structBPassed6
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 2
-sub r3 r3 r5
 mul r5 r0 8
 sub r4 r4 r5
 label structBPassed6
@@ -350,6 +344,11 @@ sub r4 r4 r1
 load16 r1 scoreEg
 add r1 r1 r4
 store16 scoreEg r1
+; if the files with pawns have changed, the rooks on them need correcting (files.s)
+load16 r1 filesW
+load16 r2 newFilesW
+skipeq r1 r2
+jmp rookFilesChanged
 ret
 
 ; popTable[x]: bits set in x. adjTable[x]: files next to those in x. freeTable[x]: files neither in x nor
@@ -357,4 +356,8 @@ ret
 db popTable 0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7,4,5,5,6,5,6,6,7,5,6,6,7,6,7,7,8
 db adjTable 0,2,5,7,10,10,15,15,20,22,21,23,30,30,31,31,40,42,45,47,42,42,47,47,60,62,61,63,62,62,63,63,80,82,85,87,90,90,95,95,84,86,85,87,94,94,95,95,120,122,125,127,122,122,127,127,124,126,125,127,126,126,127,127,160,162,165,167,170,170,175,175,180,182,181,183,190,190,191,191,168,170,173,175,170,170,175,175,188,190,189,191,190,190,191,191,240,242,245,247,250,250,255,255,244,246,245,247,254,254,255,255,248,250,253,255,250,250,255,255,252,254,253,255,254,254,255,255,64,66,69,71,74,74,79,79,84,86,85,87,94,94,95,95,104,106,109,111,106,106,111,111,124,126,125,127,126,126,127,127,80,82,85,87,90,90,95,95,84,86,85,87,94,94,95,95,120,122,125,127,122,122,127,127,124,126,125,127,126,126,127,127,224,226,229,231,234,234,239,239,244,246,245,247,254,254,255,255,232,234,237,239,234,234,239,239,252,254,253,255,254,254,255,255,240,242,245,247,250,250,255,255,244,246,245,247,254,254,255,255,248,250,253,255,250,250,255,255,252,254,253,255,254,254,255,255
 db freeTable 255,252,248,248,241,240,240,240,227,224,224,224,225,224,224,224,199,196,192,192,193,192,192,192,195,192,192,192,193,192,192,192,143,140,136,136,129,128,128,128,131,128,128,128,129,128,128,128,135,132,128,128,129,128,128,128,131,128,128,128,129,128,128,128,31,28,24,24,17,16,16,16,3,0,0,0,1,0,0,0,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0,15,12,8,8,1,0,0,0,3,0,0,0,1,0,0,0,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0,63,60,56,56,49,48,48,48,35,32,32,32,33,32,32,32,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0,15,12,8,8,1,0,0,0,3,0,0,0,1,0,0,0,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0,31,28,24,24,17,16,16,16,3,0,0,0,1,0,0,0,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0,15,12,8,8,1,0,0,0,3,0,0,0,1,0,0,0,7,4,0,0,1,0,0,0,3,0,0,0,1,0,0,0
+dw rookFileSemi 4,21
+dw rookFileOpen 30,65535
+const PairMg 10
+const PairEg 25
 db kingSpanTable 3,7,14,28,56,112,224,192

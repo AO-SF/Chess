@@ -30,7 +30,7 @@ enum { StackBase=0x822B }; // lineBuf's address, where the search's stack starts
 #define COUNTERS(X) X(Const) X(Iter) X(RootMove) X(Node) X(QNode) X(QGen) X(Eval) X(Bare) X(Quiet) X(Capture) X(HashOn) X(Special) \
 	X(Struct) X(Attack) X(AttackStep) X(GenCaps) X(GenQuiets) X(Leaper) X(Pawn) X(Ray) X(RayStep) X(CapMove) X(QuietMove) \
 	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
-	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep)
+	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(RookMove) X(BishopCap) X(Extra)
 enum {
 #define X(n) C##n,
 	COUNTERS(X)
@@ -39,14 +39,15 @@ enum {
 
 // what can be varied: the evaluation's values and the search's constants (defaults: the assembly's)
 #define PARAMS(X) \
-	X(rfpMargin,30) X(rfpDepth,3) X(futMargin,167) X(futDepth,1) X(deltaRank,187) X(deltaMargin,64) X(standMargin,1000) \
+	X(rfpMargin,38) X(rfpDepth,3) X(futMargin,140) X(futDepth,1) X(deltaRank,252) X(deltaMargin,40) X(standMargin,1400) \
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
 	X(guardSee,1) X(horizonExt,1) \
 	X(timeDiv,19) X(timeInc,137) X(timeSoft,31) X(timeHard,325) X(ramLimit,1500) \
 	/* ideas being tried, not in the assembly (off by default) */ \
 	X(lmpDepth,0) X(lmpBase,4) X(lmpMul,4) X(razorDepth,0) X(razorMargin,300) X(razorBase,0) X(razorVerify,1) \
 	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonMate,0) X(lmrDepth,99) X(lmrFrom,4) X(lmrFrom2,10) X(capRed,0) X(quietSort,0) \
-	X(singleReply,0) X(dropMargin,0) X(dropTime,200) X(aspire,0)
+	X(singleReply,0) X(dropMargin,0) X(dropTime,200) X(aspire,0) \
+	X(xStruct,0) X(xRook,0) X(xCap,0) /* us extra for the trial terms: a structure update, a rook move, a capture */
 typedef struct {
 #define X(n,d) int n;
 	PARAMS(X)
@@ -54,7 +55,7 @@ typedef struct {
 	int sets, tempo;
 	int32_t pst[16][16][128]; // [table set*2+mirrored][piece&15][square], packed mg<<16+eg, black's negated
 	uint8_t zone[128];        // by the enemy king's square, seen from the attacker: set*2+mirrored
-	int phase[16], kingopen, shield, passed[8]; // (packed; passed by rank, 1-6)
+	int phase[16], kingopen, shield, passed[8], doubled, isolated, connected, bishoppair, rookopen, rooksemi, trial; // (packed; passed by rank, 1-6)
 } Params;
 
 typedef struct { int32_t score, strct; uint16_t key; uint8_t castle, phase, ep, zw, zb; } State;
@@ -155,6 +156,12 @@ INLINE int side(int pc) { return pc&White?0:1; }
 INLINE int32_t pst(const Engine *e, int pc, int sq) { return e->p->pst[pc&White?e->s.zw:e->s.zb][pc&15][sq]; }
 
 // one side's structure; own and enemy pawns and the king as seen from white's side (black's flipped with bswap)
+INLINE int32_t trialSide(const Params *p, uint64_t own, uint64_t enemy, uint64_t rooks, uint64_t bishops) { // terms not in the assembly
+	const uint64_t A=0x0101010101010101ull; uint64_t x=own|own>>32, y=enemy|enemy>>32; x|=x>>16; x|=x>>8; x&=255; y|=y>>16; y|=y>>8; y&=255;
+	return p->doubled*(__builtin_popcountll(own)-popT[x])+p->isolated*__builtin_popcountll(own&(x&~(x<<1|x>>1))*A)
+		+p->connected*__builtin_popcountll(own&((own&~A)<<7|(own&~(A<<7))<<9))+p->bishoppair*(__builtin_popcountll(bishops)>1)
+		+p->rookopen*__builtin_popcountll(rooks&(~x&~y&255)*A)+p->rooksemi*__builtin_popcountll(rooks&(~x&y&255)*A);
+}
 INLINE int32_t structSide(const Params *p, uint64_t own, uint64_t enemy, int k) {
 	int span=spanT[k&7], x=own|own>>32, r=k>>4; int32_t s; uint64_t f, q;
 	x|=x>>16; x|=x>>8;
@@ -167,10 +174,12 @@ INLINE int32_t structSide(const Params *p, uint64_t own, uint64_t enemy, int k) 
 }
 static int32_t structScore(const Engine *e) {
 	uint64_t w=e->bb[P], b=e->bb[P+8];
-	return structSide(e->p,w,b,e->list[0][0])-structSide(e->p,__builtin_bswap64(b),__builtin_bswap64(w),e->list[1][0]^0x70);
+	int32_t s=structSide(e->p,w,b,e->list[0][0])-structSide(e->p,__builtin_bswap64(b),__builtin_bswap64(w),e->list[1][0]^0x70);
+	if (e->p->trial) s+=trialSide(e->p,w,b,e->bb[R],e->bb[B])-trialSide(e->p,__builtin_bswap64(b),__builtin_bswap64(w),__builtin_bswap64(e->bb[R+8]),__builtin_bswap64(e->bb[B+8]));
+	return s;
 }
 static void structUpdate(Engine *e) {
-	int32_t s=structScore(e); COUNT(Struct,1);
+	int32_t s=structScore(e);
 	e->s.score+=s-e->s.strct; e->s.strct=s;
 }
 INLINE void toggle(Engine *e, int pc, uint64_t b) { e->bb[pc&15]^=b; e->occ[side(pc)]^=b; }
@@ -238,7 +247,11 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 	e->stm^=1;
 	if (!e->hashOff) { e->s.key^=key; COUNT(HashOn,1); }
 	e->s.key^=HashSide;
-	if (dirty) { structUpdate(e); if (t==K) zoneKingMoved(e,c); }
+	if (p->trial && (dirty || t==R || cap!=Empty || (m&8))) {
+		COUNT(Extra,dirty*p->xStruct+(t==R)*p->xRook+(cap!=Empty)*p->xCap); if (!dirty) structUpdate(e);
+		COUNT(RookMove,(t==R)+((cap&7)==R)+(t==K && (m&8))); COUNT(BishopCap,(cap&7)==B);
+	}
+	if (dirty) { COUNT(Struct,1); structUpdate(e); if (t==K) zoneKingMoved(e,c); }
 }
 static void unmakeMove(Engine *e, Move m, const Undo *u) {
 	int from=(m>>8)&0x77, to=m&0x77, pc=e->b[to], c;
@@ -398,7 +411,7 @@ static int evaluateBare(Engine *e, int score, int strong) {
 		if ((t1^t2)==4) { int s=(t1==1?s1:s2)^flip; x=kbn[bare+8*(((s>>4)+s)&1)]; }
 	}
 	x+=mopCentre[bare]+16*(14-abs((bare&7)-(k&7))-abs((bare>>4)-(k>>4)));
-	return strong?score-x:score+x;
+	return strong?score-2*x:score+2*x;
 }
 static int evaluate(Engine *e) {
 	int mg=mgOf(e->s.score), eg=egOf(e->s.score), ph=e->s.phase, d=mg-eg, v;
@@ -553,7 +566,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 				State s=e->s; COUNT(Null,1);
 				f.stage=3; e->s.ep=0; e->stm^=1; e->s.key^=HashSide; ++e->ply;
 				int d=depth-1-p->nullR; if (d>=p->nullDeep) --d;
-				val=-search(e,-beta,-beta+1,d,sp+42,&f);
+				val=-search(e,-beta,-beta+1,d,sp+44,&f);
 				--e->ply; e->stm^=1; e->s=s; f.stage=0;
 				if (e->stop) return 0;
 				if (val>=beta) return val<MateNear?val:beta;
@@ -562,7 +575,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		if (f.pv) { f.stage=4; l[0]=f.pv; cur=l; end=l+1; }
 		else { cur=l; end=genCaps(e,l); }
 	}
-	int c=e->stm, frame=sp+26, call=p->lmrDepth<99 || p->capRed?24:22; // (a reduction is kept on the stack)
+	int c=e->stm, frame=sp+26, call=p->lmrDepth<99 || p->capRed?26:24; // (a reduction is kept on the stack)
 	for (;;) {
 		if (cur>=end) { // searchStageEnd
 			if (f.stage==4) { f.stage=0; cur=l; end=genCaps(e,l); continue; }
@@ -674,7 +687,7 @@ static void rootSearch(Engine *e) {
 	if (n==1 && e->timeLimit && e->p->singleReply) goto done;
 	int soft=e->softLimit, prev=0;
 	while (++e->rootDepth<=e->depthLimit) {
-		int alpha=-Inf, best=-Inf, at=-1, sp=base+2*n+22;
+		int alpha=-Inf, best=-Inf, at=-1, sp=base+2*n+24;
 		COUNT(Iter,1);
 		for (int i=0;i<n;++i) {
 			Undo u; int v;
@@ -786,10 +799,14 @@ static void evalLoad(Params *p, const char *path) {
 		} else { // a structure term: name mg eg
 			if (fscanf(f,"%d %d",&a,&b)!=2) break;
 			if (!strcmp(w,"kingopen")) p->kingopen=pack(a,b); else if (!strcmp(w,"shield")) p->shield=pack(a,b);
+			else if (!strcmp(w,"doubled")) p->doubled=pack(a,b); else if (!strcmp(w,"isolated")) p->isolated=pack(a,b);
+			else if (!strcmp(w,"connected")) p->connected=pack(a,b); else if (!strcmp(w,"bishoppair")) p->bishoppair=pack(a,b);
+			else if (!strcmp(w,"rookopen")) p->rookopen=pack(a,b); else if (!strcmp(w,"rooksemi")) p->rooksemi=pack(a,b);
 			else if (!strncmp(w,"passed",6)) p->passed[w[6]-'1']=pack(a,b); else { fprintf(stderr,"unknown term %s\n",w); exit(1); }
 		}
 	}
 	fclose(f);
+	p->trial=p->doubled || p->isolated || p->connected || p->bishoppair || p->rookopen || p->rooksemi;
 }
 static void costsLoad(uint32_t *costs, const char *path) {
 	static const char *names[]={

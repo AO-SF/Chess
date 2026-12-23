@@ -90,6 +90,7 @@ store16 scoreMg r1
 store16 scoreEg r1
 store16 structMg r1
 store16 structEg r1
+store16 filesW r1 ; (and filesB)
 mov r0 pm0 ; pawn masks
 mov r2 16
 label boardSetupMasks
@@ -105,6 +106,8 @@ mov r1 0
 skipeq r0 0
 mov r1 HashSide
 store16 hashKey r1
+call zoneSetW
+call zoneSetB
 mov r1 BoardBase
 label boardSetupScoreLoop
 load8 r2 r1
@@ -120,7 +123,8 @@ inc r1
 mov r0 BoardEnd
 skipeq r1 r0
 jmp boardSetupScoreLoop
-jmp structUpdate ; adds the pawn and king structure (from structMg/structEg 0)
+call structUpdate ; adds the pawn and king structure (from structMg/structEg 0), and corrects the rooks' files
+jmp pairSetup
 
 ; listRemove(r0=square pointer) - removes the piece on the square from its side's list (the board byte must
 ; still hold it), returns r0=its old list index. The list's last entry moves into the gap (so the king,

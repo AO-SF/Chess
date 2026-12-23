@@ -4,7 +4,7 @@
 ; onto the stack), then per move the saved state while the child is searched:
 ;   frame: [old fp] [alpha] [beta] [depth] [best] [legal] [cursor] [end] [stage] [in check] [hash key] [eval]
 ;          [PV move]
-;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key, structMg, structEg] [undo]
+;   per move: [move] [state: castle and phase, epSq, scoreMg, scoreEg, hash key, structMg, structEg, pawn files] [undo]
 ;   ([child score])
 ; Repetitions: a node whose key matches the position 2, 4... plies earlier (found through the frames, then in
 ; histKeys for positions before the root) scores 0.
@@ -36,10 +36,10 @@ ab tickCount 1
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
-const RfpMargin 30 ; reverse futility margin per ply of depth
-const FutilityMargin 167 ; depth 1: skip quiet moves when eval+this can't reach alpha
-const DeltaPerRank 187 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
-const DeltaMargin 64
+const RfpMargin 38 ; reverse futility margin per ply of depth
+const FutilityMargin 140 ; depth 1: skip quiet moves when eval+this can't reach alpha
+const DeltaPerRank 252 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
+const DeltaMargin 40
 
 ; qsearch(r0=alpha, r1=beta) - returns r0=score: captures only, with the static evaluation as a lower bound
 ; ("stand pat"). It builds the same frame as search, with stage 2 (captures only), then shares search's move
@@ -56,7 +56,7 @@ jmp qsearchStandPat ; eval>=beta
 skiples r2 r0
 mov r0 r2 ; alpha=max(alpha, eval)
 ; when even winning a queen (plus some) can't reach alpha, don't generate the captures
-mov r3 1000
+mov r3 1400
 add r3 r2 r3
 skipgts r3 r0
 jmp qsearchStandPat
@@ -442,7 +442,7 @@ skipneq r1
 mov r2 1
 store8 hashOff r2
 mov r0 r6
-dec16 r0
+dec18 r0
 load16 r0 r0 ; the move again
 call makeMove
 push16 r0
@@ -504,9 +504,9 @@ sub r1 r3 r1
 call searchChild
 label searchChildDone
 push16 r0
-; take back: [move] [state (7 words)] [undo] [child score]
+; take back: [move] [state (8 words)] [undo] [child score]
 mov r0 r6
-dec20 r0
+dec22 r0
 load16 r0 r0
 mov r1 r6
 dec4 r1
@@ -570,7 +570,7 @@ jmp searchReturn
 label searchIllegal
 pop16 r1
 mov r0 r6
-dec16 r0
+dec18 r0
 load16 r0 r0
 call unmakeMove
 call stateRestore

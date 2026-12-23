@@ -144,16 +144,18 @@ def main():
 	# square, sq^0x70): the middle game value at sq and the end game value at sq+8 (in the 0x88 hole beside it),
 	# each as a byte above the type's base value (evalBaseTable). A type's values span less than 256, except the
 	# middle game knight's (272), whose lowest values (the corners) are raised to fit.
-	table = [0] * (6 * 128)
+	# With several sets (zone.s) they follow each other, sharing the base values.
+	sets = w.get('sets', [w]) if os.path.exists(path) else [{'mg': mg, 'eg': eg}]
+	table = [0] * (len(sets) * 6 * 128)
 	bases = [0, 0] * 8
 	for letter, t in TYPES.items():
-		for k, vals in ((0, mg[letter]), (1, eg[letter])):
-			v = [round(x) for x in vals]
+		for k, phase in ((0, 'mg'), (1, 'eg')):
+			v = [round(x) for s in sets for x in s[phase][letter]]
 			base = max(min(v), max(v) - 255)
 			bases[t * 2 + k] = base
-			for i in range(64):
-				file, rank = i % 8, i // 8
-				table[(t - 1) * 128 + rank * 16 + file + 8 * k] = min(max(v[i] - base, 0), 255)
+			for i, x in enumerate(v):
+				file, rank = i % 8, i // 8 % 8
+				table[(i // 64 * 6 + t - 1) * 128 + rank * 16 + file + 8 * k] = min(max(x - base, 0), 255)
 	out.append(emit_bytes('evalTable', table))
 	# evalBaseTable: [mg][eg] words by piece&15 (white 1-6, black 9-14, negated); phaseTable: phase weights likewise
 	full = []
@@ -162,6 +164,13 @@ def main():
 		full += [(sign * bases[t * 2]) & 0xFFFF, (sign * bases[t * 2 + 1]) & 0xFFFF]
 	out.append('dw evalBaseTable ' + ','.join(str(b) for b in full))
 	out.append('db phaseTable 0,1,2,4,0,1,0,0,0,1,2,4,0,1,0,0')
+
+	# kingZoneTable (zone.s): by the enemy king's square seen from the attacking side, the set of tables to use times 3
+	zones = w.get('zones', [0] * 64) if os.path.exists(path) else [0] * 64
+	kz = [0] * 128
+	for i, z in enumerate(zones):
+		kz[i // 8 * 16 + i % 8] = z * 3
+	out.append(emit_bytes('kingZoneTable', kz))
 
 	# castling rights bits: 1 white king side, 2 white queen side, 4 black king side, 8 black queen side
 	cm = [15] * 128

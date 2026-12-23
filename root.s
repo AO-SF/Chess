@@ -95,7 +95,7 @@ call moverInCheck
 pop16 r1
 push16 r0
 mov r0 r6
-dec18 r0 ; the move, below the in check flag and the state
+dec20 r0 ; the move, below the in check flag and the state
 load16 r0 r0
 call unmakeMove
 pop16 r2 ; in check
@@ -236,7 +236,7 @@ store8 r1 r2
 pop16 r1 ; undo
 push16 r0 ; score
 mov r0 r6
-dec18 r0 ; the move, below the score and the state
+dec20 r0 ; the move, below the score and the state
 load16 r0 r0
 call unmakeMove
 pop16 r3

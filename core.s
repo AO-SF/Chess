@@ -52,6 +52,8 @@ requireend lib/std/proc/exit.s
 requireend board.s
 requireend fen.s
 requireend make.s
+requireend zone.s
+requireend files.s
 requireend notation.s
 requireend input.s
 requireend gen.s

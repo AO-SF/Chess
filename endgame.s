@@ -104,7 +104,9 @@ mov r5 mopDistTable
 add r1 r1 r5
 load8 r1 r1
 add r0 r0 r1
-; add the bonus to the score (white's point of view)
+; twice the bonus, to outweigh the pieces' own values, which change with the bare king's zone (zone.s: the wins turned into
+; repetitions), added to the score (white's point of view)
+shl r0 r0 1
 pop16 r1
 load8 r2 egFlip
 skipeq r2 0

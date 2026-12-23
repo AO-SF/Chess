@@ -120,16 +120,19 @@ without it). It is the same engine (`core.s`), built with this front end instead
 - **Evaluation:** tapered: middle game and end game sums of piece-square values (material included), blended
   by the game phase, all kept incrementally by `makeMove`. The piece-square tables are bytes above a base value
   per piece type, white's only (black's mirrored and negated), with the middle game byte on the 0x88 square and
-  the end game byte in the hole beside it (768 bytes instead of 3 KB; the base values are added when a piece comes
+  the end game byte in the hole beside it (768 bytes a set instead of 3 KB; the base values are added when a piece comes
   or goes; 0.8% more VM instructions a node, -3 +/- 4 Elo in 4000 games at 120+1, together with reading
-  the book from a file). The tables are in the program (no RAM),
+  the book from a file). There are four sets, for the enemy king being on its first two ranks on files a-c, d-e or f-h, or
+  further up (`zone.s`); when a king changes zone, the enemy pieces are counted again. A rook on a file without pawns, or
+  with enemy pawns only, and the bishop pair have bonuses, kept incrementally too (`files.s`).
+  The tables are in the program (no RAM),
   fitted to the engine's own games (below). Plus special handling when one side has a bare king (`endgame.s`,
   tables from `gentables.py`), since the fitted tables shuffled won endings into repetitions. With pawns only, the
   score is replaced by K+P v K rules, the best pawn's plus 150 for each other: the bare king can't catch the pawn
   (a win in 99.3% of such positions, by the tablebase), our king is on a key square (94.8%), or else how much
   nearer our king is than the bare one to the square two in front of the pawn. Otherwise a mop-up bonus: 20 per step
   of the bare king's Manhattan distance from the centre and 16 per step the kings are closer than 14, plus, with a
-  bishop and a knight, 30 per step towards a corner of the bishop's colour. Mates from 32 won positions each at
+  bishop and a knight, 30 per step towards a corner of the bishop's colour, all doubled since the king zones came (below). Mates from 32 won positions each at
   depth 3 (`tests/endgames.py`), with the mop-up alone -> now, which includes the longer repetition history:
   K+P 27 -> 31, K+P with the bare king in the pawn's square 14 -> 26, K+2P 30 -> 32, K+2B 11 -> 17, K+Q 32 -> 32,
   K+R 29 -> 29, K+B+N 0 -> 0 (not solved). At depth 2 the gains are small. No more VM instructions a
@@ -186,6 +189,17 @@ the same positions instead was much worse in self-play (-64 to -140) and not cle
 against Stockfish, -8 to +34 +/- 20 against robocide), and so was the average of the two (-18 +/- 4; +40 and +105 over the
 old search and evaluation, against +30 and +115).
 
+**King zones, rook files and the bishop pair** came next, with the margins tuned again (reverse futility 38, futility 140,
+delta per rank 252, delta margin 40, stand-pat margin 1400) and the values fitted again, two more generations: together
++26 +/- 3 at 180+2 (40000 games) and +29 +/- 5 at 600+5 (14000), with 7% more VM instructions a node; at equal nodes, +28 +/- 20
+against Stockfish and +16 +/- 21 against robocide (1600 games each). Through the emulator: +29 +/- 39
+(300 games). The margins alone were +3 +/- 2 and +8 +/- 3.
+The four zones, by a trial with estimated costs, about +15 +/- 4: better than the same mirrored for a king on either wing (+10).
+The rook files and the bishop pair are nearly balanced by their real cost (without either: -2 +/- 3, -1 +/- 3). Doubled, isolated
+and connected pawns weren't worth theirs. With the zones the pieces' values change as a bare king moves, which turned won
+endings into repetitions (K+2B v K 48 -> 33 mates of 48), so the mop-up is doubled: K+Q 48, K+R 45, K+2B 42 (three or four
+times it was no better).
+
 Before that, `tools/tune` fitted the evaluation to positions from ronitron's training data (quiet positions labelled with
 ronitron's search score and the game result), minimising the Texel loss (sigmoid of the eval against a blend
 of the two) by Gauss-Newton. `gn.py OUT.npz` fits; `tojson.py OUT.npz ../evalweights.json` writes the values
@@ -206,7 +220,7 @@ instructions per node), it was again no measurable gain: +10 and -7 +/- 11 in tw
 
 **The search was retuned on 2026-12-23** with `tools/csim` (below): +107 +/- 3 Elo at 180+2 (40000 games) and +99 +/- 5
 at 600+5 (20000) over the version before, and +99 +/- 40 through the emulator at 180+2 (300 games). It's self-play, so
-expect less against others. In order:
+expect less against others. (The margins have changed again since, above.) In order:
 - Horizon evasions: +54 +/- 3 at 180+2, +43 +/- 5 at 600+5. Up to 2 or 4 plies further on gave the same.
 - SPSA tuning of the margins and the clock's fractions together (1.8M games at 180+2): +56 +/- 3 and +40 +/- 5 on top.
   Reverse futility margin 150 -> 30, futility 250 -> 167, delta per rank 100 -> 187, delta margin 50 -> 64; budget
@@ -217,7 +231,8 @@ expect less against others. In order:
   -0.2 +/- 0.6 and -1.5 +/- 1.9 without them).
 - Still needed: the guarded capture rule (-20 at both without it) and null move (-5 and -9).
 - No gain: null move R=3 at every depth or from depth 1, reverse futility to depth 5, futility at depth 2, sorting quiet
-  moves, razoring, playing a single legal move at once, more king zones in the piece-square tables (+6 at best).
+  moves, razoring, playing a single legal move at once, mirrored king zones in the piece-square tables (+6 at best, before the
+  evaluation was fitted to its own games).
 - Losses: late move pruning (-38 at best), looking for mating checks at the horizon (-7 and -30).
 
 The rest of this section is the history before that, from much smaller matches.
@@ -263,7 +278,7 @@ in both.
     ./csim match games=20000 threads=2 tc=120+1 book=book.fen eval=now.eval costs=costs.txt A rfpMargin=100 B
 
 The settings (`PARAMS` in `engine.h`) and the evaluation can differ between A and B. Time is board time: each kind of
-work is counted and costed (`costs.txt`, fitted by `fitcost.py` to the emulator's board clock: within 0.8% rms a search,
+work is counted and costed (`costs.txt`, fitted by `fitcost.py` to the emulator's board clock: within 1.2% rms a search,
 no bias), so a new kind of work needs a counter and a cost. 20000 games give about +/- 4 Elo.
 
 ## Speed

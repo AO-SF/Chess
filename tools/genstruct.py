@@ -10,7 +10,10 @@
 #   kingopen   files next to and including the king's with no friendly pawn
 #   shield     friendly pawns 1 and 2 ranks in front of the king on those files
 #
-# They only change when a pawn or king moves (or a pawn is captured or promoted), so make.s calls
+#   rookopen   rooks on files with no pawns, and rooksemi: with enemy pawns only (files.s; here only the values)
+#   bishoppair two or more bishops (likewise)
+#
+# The structure terms only change when a pawn or king moves (or a pawn is captured or promoted), so make.s calls
 # structUpdate only then. It works from pawnMasks (pm0-pm15: a byte per colour and rank, bit = file, kept by
 # make.s) and the kings' squares, and keeps the result in structMg/structEg (saved with the rest of the
 # state), adding the change to scoreMg/scoreEg.
@@ -76,7 +79,7 @@ def side(white):
 	ranks = range(1, 7)
 	w('; ---- %s ----' % ('white' if white else 'black'))
 	# F (files with pawns) in r2, and the pawn count in r1 for doubled pawns (only if some term needs them)
-	needF = any(wt(n) != [0, 0] for n in ('doubled', 'isolated', 'kingopen', 'shield'))
+	needF = True  # (files.s)
 	needCount = wt('doubled') != [0, 0]
 	if needF:
 		if needCount:
@@ -90,6 +93,7 @@ def side(white):
 			if needCount:
 				pop('r0')
 				w('add r1 r1 r0')
+	w('store8 newFiles%s r2' % c)
 	# doubled = pawns - files
 	if wt('doubled') != [0, 0]:
 		w('mov r0 r2')
@@ -239,6 +243,11 @@ for acc, part in (('r3', 'Mg'), ('r4', 'Eg')):
 	w('load16 r1 score%s' % part)
 	w('add r1 r1 %s' % acc)
 	w('store16 score%s r1' % part)
+w('; if the files with pawns have changed, the rooks on them need correcting (files.s)')
+w('load16 r1 filesW')
+w('load16 r2 newFilesW')
+w('skipeq r1 r2')
+w('jmp rookFilesChanged')
 w('ret')
 w('')
 
@@ -250,5 +259,9 @@ w('; next to them. kingSpanTable[f]: files f-1..f+1.')
 table('popTable', lambda x: bin(x).count('1'))
 table('adjTable', lambda x: ((x << 1) | (x >> 1)) & 255)
 table('freeTable', lambda x: (~(x | (x << 1) | (x >> 1))) & 255)
+for n in ('rooksemi', 'rookopen'):
+	w('dw %s %d,%d' % (('rookFileSemi' if n == 'rooksemi' else 'rookFileOpen',) + tuple(u16(v) for v in wt(n))))
+w('const PairMg %d' % u16(wt('bishoppair')[0]))
+w('const PairEg %d' % u16(wt('bishoppair')[1]))
 w('db kingSpanTable %s' % ','.join(str((7 << f >> 1) & 255) for f in range(8)))
 print('\n'.join(out))

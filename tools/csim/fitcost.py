@@ -14,8 +14,10 @@ cmds = ['position fen %s\ngo depth %d\n' % (f.strip(), 1 + i % 4) for i, f in en
 def run(part, cmd, **k):
 	return subprocess.run(cmd, input=(''.join(part) + 'quit\n').encode(), stdout=subprocess.PIPE, **k).stdout.decode()
 # (two emulators at a time, or JOBS)
-with ThreadPoolExecutor(int(os.environ.get("JOBS", 2))) as ex:
-	asm = ''.join(ex.map(lambda part: run(part, [emu, '--board-clock', engine]), (cmds[:len(cmds) // 2], cmds[len(cmds) // 2:])))
+jobs = int(os.environ.get('JOBS', 2))
+split = [cmds[len(cmds) * i // jobs:len(cmds) * (i + 1) // jobs] for i in range(jobs)]
+with ThreadPoolExecutor(jobs) as ex:
+	asm = ''.join(ex.map(lambda part: run(part, [emu, '--board-clock', engine]), split))
 sim = run(cmds, [csim, 'eval=' + evalf], env=dict(os.environ, COUNTERS='1'))
 total = lambda out: np.array([[int(x) for x in m] for m in re.findall(r'^info nodes (\d+) time (\d+)', out, re.M)], float)
 nt = total(asm)

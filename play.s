@@ -21,7 +21,7 @@ require core.s
 
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 29 ; see layout.s
+const RamPad 21 ; see layout.s
 const MaxPlies 128
 const OutBufSize 64
 const FrontRamSize 256 ; frontRam: the game's moves (2*MaxPlies bytes)
@@ -306,7 +306,7 @@ call moverInCheck
 pop16 r1
 push16 r0
 mov r0 r6
-dec18 r0 ; the move, below the in check flag and the state
+dec20 r0 ; the move, below the in check flag and the state
 load16 r0 r0
 call unmakeMove
 pop16 r2 ; in check

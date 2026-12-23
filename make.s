@@ -52,18 +52,24 @@ jmp pieceOnOffEval ; B, R, Q
 skip0 r0
 jmp pieceOnOffStruct ; P, K (N has bit 0 set)
 label pieceOnOffEval
-; r2=address of the middle game byte: evalTable+(type-1)*128+sq (black: the mirrored square, and the opposite
-; sign)
+; r2=address of the middle game byte: the side's set of tables (see zone.s)+(type-1)*128+sq (black: the mirrored
+; square, and the opposite sign)
 and r2 r1 119
+and r5 r0 7
+skipneq r5 2
+jmp rookOnOff ; (and back: a rook's file, files.s)
+label pieceOnOffRookDone
+shl r5 r5 7
+add r2 r2 r5
 skip3 r0
 jmp pieceOnOffWhite
 xor r2 r2 112
 xor r3 r3 1
+load16 r5 zoneBaseB
+jmp pieceOnOffValues
 label pieceOnOffWhite
-and r5 r0 7
-shl r5 r5 7
-add r2 r2 r5
-load16 r5 evalBase
+load16 r5 zoneBaseW
+label pieceOnOffValues
 add r2 r2 r5
 ; add (or subtract) the values
 skipeq r3 0
@@ -185,7 +191,7 @@ aw hashKey 1
 aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
 aw structEg 1
 ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
-aw evalBase 1 ; evalTable-128, set at startup: the base for pieceOnOffEval's address (no label arithmetic)
+aw evalBase 1 ; evalTable-128, set at startup: the base for zoneSetW/zoneSetB (no label arithmetic)
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 
@@ -307,6 +313,9 @@ mov r0 r3
 call pieceOn
 mov r0 r3
 call phaseAdd
+and r0 r3 7
+skipneq r0 1
+call pairCome
 jmp makeMoveFinish
 label makeMoveDouble
 ; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
@@ -371,8 +380,15 @@ store16 r0 r1
 ; a pawn or king moved, or a pawn was captured or promoted: update the structure score
 load8 r0 structDirty
 skipeq r0 0
-call structUpdate
+call makeMoveStruct
 load16 r0 mkUndo
+ret
+label makeMoveStruct
+call structUpdate
+load8 r0 mkPiece
+and r0 r0 7
+skipneq r0 6
+jmp zoneKingMoved ; the king moved: the enemy pieces may use other tables now
 ret
 ; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
 ; record its list index in the undo information
@@ -381,6 +397,9 @@ mov r0 r4
 call pieceOff
 mov r0 r4
 call phaseSub
+and r0 r4 7
+skipneq r0 1
+call pairGone
 push16 r1
 push16 r2
 push16 r3
@@ -451,6 +470,11 @@ call pawnToggleIf ; a captured pawn back (Empty has bit 6 set)
 skip6 r0
 jmp unmakeMoveCapture
 label unmakeMoveCaptureDone
+; the king back: so are the enemy pieces' tables
+load8 r0 mkPiece
+and r0 r0 7
+skipneq r0 6
+call unmakeMoveZone
 load16 r0 mkMove
 skip3 r0
 ret
@@ -475,6 +499,18 @@ mov r2 wList
 skip5 r3
 mov r2 bList
 jmp listMoveSq
+label unmakeMoveZone
+push16 r1
+load8 r0 mkPiece
+skip5 r0
+jmp unmakeMoveZoneBlack
+call zoneSetB
+pop16 r1
+ret
+label unmakeMoveZoneBlack
+call zoneSetW
+pop16 r1
+ret
 label unmakeMoveEp
 mov r0 r1
 load8 r1 mkPiece
@@ -502,8 +538,8 @@ call listRestore
 jmp unmakeMoveCaptureDone
 
 
-; stateSave() - pushes what makeMove changes but unmakeMove doesn't restore, for stateRestore: 7 words, the
-; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg, hashKey, structMg and structEg. Preserves r0, r2-r4.
+; stateSave() - pushes what makeMove changes but unmakeMove doesn't restore, for stateRestore: 8 words, the
+; castling rights and phase (adjacent bytes), epSq, scoreMg, scoreEg, hashKey, structMg, structEg and filesW/filesB. Preserves r0, r2-r4.
 label stateSave
 pop16 r5 ; return address
 load16 r1 castle; castle and phase
@@ -520,11 +556,15 @@ load16 r1 structMg
 push16 r1
 load16 r1 structEg
 push16 r1
+load16 r1 filesW
+push16 r1
 mov r7 r5
 
 ; stateRestore() - pops the state pushed by stateSave. Preserves r2-r4.
 label stateRestore
 pop16 r5 ; return address
+pop16 r0
+store16 filesW r0
 pop16 r0
 store16 structEg r0
 pop16 r0
