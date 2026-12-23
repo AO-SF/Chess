@@ -2,7 +2,8 @@
 //   csim eval=FILE [costs=FILE] [param=value...]
 //     a small UCI loop (position fen, go depth/nodes/wtime.., ramLimit N), for comparing it with the assembly
 //   csim match [games=N] [threads=N] [tc=BASE+INC] [seed=N] [quiet=1] book=FILE [settings of both...] A [settings...] B [settings...]
-//     a match between two versions, in board time. book: a FEN a line. settings: eval=, costs= and the parameters in engine.h
+//     a match between two versions, in board time. dump=FILE writes the games' quiet positions for fit.c; rand=N plays N
+//     random moves first. book: a FEN a line. settings: eval=, costs= and the parameters in engine.h
 // Build: build.sh (or gcc -O3 -march=native -o csim main.c -lm -lpthread); needs BMI2 (pext)
 #include "engine.h"
 #include "match.h"
@@ -27,12 +28,15 @@ static int matchMain(int argc, char **argv) {
 		else if (!strncmp(a,"games=",6)) M.games=atoi(a+6); else if (!strncmp(a,"threads=",8)) M.threads=atoi(a+8);
 		else if (!strncmp(a,"seed=",5)) M.seed=atoi(a+5); else if (!strncmp(a,"quiet=",6)) M.quiet=atoi(a+6);
 		else if (!strncmp(a,"book=",5)) book=a+5;
+		else if (!strncmp(a,"rand=",5)) M.rnd=atoi(a+5);
+		else if (!strncmp(a,"dump=",5)) { if (!(M.log=fopen(a+5,"wb"))) { perror(a+5); exit(1); } }
 		else if (!strncmp(a,"tc=",3)) { M.tc=atof(a+3)*1000; if ((q=strchr(a,'+'))) M.inc=atof(q+1)*1000; }
 		else for (int k=0;k<2;++k) if (which==2 || which==k) setting(&M.s[k].p,M.s[k].cost,a);
 	}
 	if (book) bookLoad(book);
 	if (!M.bookN || M.threads<1 || M.threads>64) { fprintf(stderr,"match needs book=FILE and 1-64 threads\n"); return 1; }
-	return matchRun();
+	int r=matchRun(); if (M.log) fclose(M.log);
+	return r;
 }
 int main(int argc, char **argv) {
 	static Params p; static Engine e; char line[4096];

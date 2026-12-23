@@ -123,7 +123,7 @@ without it). It is the same engine (`core.s`), built with this front end instead
   the end game byte in the hole beside it (768 bytes instead of 3 KB; the base values are added when a piece comes
   or goes; 0.8% more VM instructions a node, -3 +/- 4 Elo in 4000 games at 120+1, together with reading
   the book from a file). The tables are in the program (no RAM),
-  fitted to ronitron's training data (below). Plus special handling when one side has a bare king (`endgame.s`,
+  fitted to the engine's own games (below). Plus special handling when one side has a bare king (`endgame.s`,
   tables from `gentables.py`), since the fitted tables shuffled won endings into repetitions. With pawns only, the
   score is replaced by K+P v K rules, the best pawn's plus 150 for each other: the bare king can't catch the pawn
   (a win in 99.3% of such positions, by the tablebase), our king is on a key square (94.8%), or else how much
@@ -171,7 +171,22 @@ without it). It is the same engine (`core.s`), built with this front end instead
 
 ## Evaluation
 
-`tools/tune` fits the evaluation to positions from ronitron's training data (quiet positions labelled with
+**The values are fitted to the engine's own games** (2026-12-23): `csim match dump=FILE` writes the quiet positions of a
+match with the search's scores and the results, and `tools/csim/fit.c` fits the tables and the structure terms to them
+(Gauss-Newton; millions of positions take seconds), in the assembly's form, a byte above a base value. `tojson.py` turns
+the result into `evalweights.json` for `regen.sh`. The first fit (5-7M positions, 180+2) by the weight of the game's
+result against the score: 0 +20, 0.3 +45, 0.6 +41, 1 -5 (each +/- 5 Elo at 180+2). Six more generations, each from 60000
+games at 600+5 by the last one's evaluation, brought it to +72 +/- 3 at 180+2 (40000 games) and +75 +/- 5 at 600+5 (20000)
+over the fit to ronitron's data below, levelling off after the third; +67 +/- 39 through the emulator (300 games).
+
+Self-play flatters. At 350 nodes a move against other engines (2000 games each) the same change is +58 +/- 20 against
+robocide 2.0 at 300 nodes, but -1 +/- 18 against Stockfish at 20 nodes. The search retuning below (+100 in self-play) is
++52 +/- 19 and +29 +/- 20 there, without what it gains from the clock. Fitting to Stockfish's scores (1000 nodes) of 1.5M of
+the same positions instead was much worse in self-play (-64 to -140) and not clearly better outside (+16 to +27 +/- 17
+against Stockfish, -8 to +34 +/- 20 against robocide), and so was the average of the two (-18 +/- 4; +40 and +105 over the
+old search and evaluation, against +30 and +115).
+
+Before that, `tools/tune` fitted the evaluation to positions from ronitron's training data (quiet positions labelled with
 ronitron's search score and the game result), minimising the Texel loss (sigmoid of the eval against a blend
 of the two) by Gauss-Newton. `gn.py OUT.npz` fits; `tojson.py OUT.npz ../evalweights.json` writes the values
 for `gentables.py`. `--extras` adds candidate terms (pawn structure, bishop pair, rook files, king shelter...)

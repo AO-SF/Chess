@@ -269,8 +269,7 @@ store16 goHalf r1
 skiple r0 r1
 mov r0 r1
 mov r1 60000
-cmp r2 r0 r1
-skiple r2
+skiple r0 r1
 mov r0 r1
 skipneq r0 0
 mov r0 1

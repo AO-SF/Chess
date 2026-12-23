@@ -45,9 +45,9 @@ and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 28
+mul r5 r0 22
 sub r3 r3 r5
-mul r5 r0 4
+mul r5 r0 14
 sub r4 r4 r5
 load8 r0 wList ; king square again
 shr r0 r0 4
@@ -68,9 +68,9 @@ mov r5 popTable
 add r2 r2 r5
 load8 r2 r2
 add r0 r0 r2
-mul r5 r0 7
+mul r5 r0 14
 add r3 r3 r5
-mul r5 r0 4
+mul r5 r0 13
 sub r4 r4 r5
 label structWShieldDone
 load8 r0 pm6
@@ -79,9 +79,10 @@ jmp structWPassed6
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 81
+mul r5 r0 78
 add r3 r3 r5
-mul r5 r0 154
+mov r5 290
+mul r5 r0 r5
 add r4 r4 r5
 label structWPassed6
 load8 r2 pm14
@@ -97,9 +98,9 @@ jmp structWPassed5
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 37
-add r3 r3 r5
-mul r5 r0 66
+mul r5 r0 4
+sub r3 r3 r5
+mul r5 r0 169
 add r4 r4 r5
 label structWPassed5
 load8 r0 pm13
@@ -116,9 +117,9 @@ jmp structWPassed4
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 8
+mul r5 r0 4
 add r3 r3 r5
-mul r5 r0 36
+mul r5 r0 105
 add r4 r4 r5
 label structWPassed4
 load8 r0 pm12
@@ -135,9 +136,9 @@ jmp structWPassed3
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 8
+mul r5 r0 11
 sub r3 r3 r5
-mul r5 r0 23
+mul r5 r0 56
 add r4 r4 r5
 label structWPassed3
 load8 r0 pm11
@@ -154,9 +155,9 @@ jmp structWPassed2
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 15
+mul r5 r0 3
 sub r3 r3 r5
-mul r5 r0 5
+mul r5 r0 15
 add r4 r4 r5
 label structWPassed2
 load8 r0 pm10
@@ -173,10 +174,10 @@ jmp structWPassed1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
+mul r5 r0 2
+add r3 r3 r5
 mul r5 r0 8
-sub r3 r3 r5
-mul r5 r0 3
-sub r4 r4 r5
+add r4 r4 r5
 label structWPassed1
 ; ---- black ----
 load8 r2 pm9
@@ -200,9 +201,9 @@ and r0 r0 r1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 28
+mul r5 r0 22
 add r3 r3 r5
-mul r5 r0 4
+mul r5 r0 14
 add r4 r4 r5
 load8 r0 bList ; king square again
 shr r0 r0 4
@@ -223,9 +224,9 @@ mov r5 popTable
 add r2 r2 r5
 load8 r2 r2
 add r0 r0 r2
-mul r5 r0 7
+mul r5 r0 14
 sub r3 r3 r5
-mul r5 r0 4
+mul r5 r0 13
 add r4 r4 r5
 label structBShieldDone
 load8 r0 pm9
@@ -234,9 +235,10 @@ jmp structBPassed1
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 81
+mul r5 r0 78
 sub r3 r3 r5
-mul r5 r0 154
+mov r5 290
+mul r5 r0 r5
 sub r4 r4 r5
 label structBPassed1
 load8 r2 pm1
@@ -252,9 +254,9 @@ jmp structBPassed2
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 37
-sub r3 r3 r5
-mul r5 r0 66
+mul r5 r0 4
+add r3 r3 r5
+mul r5 r0 169
 sub r4 r4 r5
 label structBPassed2
 load8 r0 pm2
@@ -271,9 +273,9 @@ jmp structBPassed3
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 8
+mul r5 r0 4
 sub r3 r3 r5
-mul r5 r0 36
+mul r5 r0 105
 sub r4 r4 r5
 label structBPassed3
 load8 r0 pm3
@@ -290,9 +292,9 @@ jmp structBPassed4
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 8
+mul r5 r0 11
 add r3 r3 r5
-mul r5 r0 23
+mul r5 r0 56
 sub r4 r4 r5
 label structBPassed4
 load8 r0 pm4
@@ -309,9 +311,9 @@ jmp structBPassed5
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
-mul r5 r0 15
+mul r5 r0 3
 add r3 r3 r5
-mul r5 r0 5
+mul r5 r0 15
 sub r4 r4 r5
 label structBPassed5
 load8 r0 pm5
@@ -330,10 +332,10 @@ jmp structBPassed6
 mov r5 popTable
 add r0 r0 r5
 load8 r0 r0
+mul r5 r0 2
+sub r3 r3 r5
 mul r5 r0 8
-add r3 r3 r5
-mul r5 r0 3
-add r4 r4 r5
+sub r4 r4 r5
 label structBPassed6
 ; scoreMg += r3-structMg, structMg = r3 (and the same for eg)
 load16 r1 structMg
