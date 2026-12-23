@@ -285,5 +285,15 @@ no bias), so a new kind of work needs a counter and a cost. 20000 games give abo
 
 On the board (ArduinoOS b71a9f3) the VM runs about 90k instructions a second, every instruction costing about
 the same (~11 us, call/ret ~13 us each), so the measure is simply VM instructions: `aosf-emu --count`,
-`tests/bench.sh`, and `tools/profile.py` for where they go. The engine needs about 500 per perft leaf and 1500
-per search node, so it searches roughly 60 nodes a second there.
+`tests/bench.sh`, and `tools/profile.py` for where they go. The engine needs about 1250
+per search node (`tests/bench.sh`), so it searches roughly 90 nodes a second there.
+
+Speed is worth a lot at this depth: in `csim`, 5% off every cost is +11 Elo and 10% is +25, at 180+2 and at 600+5. So the
+hot paths were rewritten on 2026-12-23, searching the same tree: 1551 -> 1243 instructions a node, +51 +/- 4 at 180+2 (24000
+games), +55 +/- 6 at 600+5 (9000), +68 +/- 32 through the emulator (300). What helped:
+- Whether a move could have given check is looked up from its squares and piece (`maybeInCheck`, search.s) before testing
+  the king's square for attacks. The quiescence search knows when it isn't in check too, so most captures there need no
+  attack test after them.
+- A move's score and hash key changes for its two squares are made together, as are a captured piece's (make.s), and
+  taking back an ordinary move has its own path.
+- Small fields of the search's stack frame are read with one offset load, and functions called from one place are inline.

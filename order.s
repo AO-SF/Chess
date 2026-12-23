@@ -1,48 +1,7 @@
-; order.s - move ordering: MVV-LVA picking of captures, and killer moves for quiet moves
+; order.s - move ordering: killer moves for quiet moves (captures are picked by MVV-LVA in search.s)
 
-aw pbCur 1
-aw pbEnd 1
 const KillerPlies 16
 aw killers 32 ; two killer moves (quiet moves that caused a beta cutoff) per ply, for plies below KillerPlies
-
-; pickBest(r0=cursor, r1=end) - swaps the best capture (MVV-LVA) in [cursor,end) to cursor
-label pickBest
-store16 pbEnd r1
-store16 pbCur r0
-mov r2 r0
-mov r3 0
-label pickBestLoop
-load16 r4 r0
-and r1 r4 119
-shr r4 r4 8
-and r4 r4 119
-mov r5 BoardBase
-or r1 r1 r5
-or r4 r4 r5
-load8 r1 r1 ; victim
-load8 r4 r4 ; attacker
-mov r5 pieceRankTable
-add r1 r1 r5
-add r4 r4 r5
-load8 r1 r1
-load8 r4 r4
-shl r1 r1 4
-sub r1 r1 r4
-skipgt r1 r3
-jmp pickBestNext
-mov r3 r1
-mov r2 r0
-label pickBestNext
-inc2 r0
-load16 r5 pbEnd
-skipge r0 r5
-jmp pickBestLoop
-load16 r5 pbCur
-load16 r0 r5
-load16 r1 r2
-store16 r5 r1
-store16 r2 r0
-ret
 
 ; killersFirst() - (r4=frame) moves this ply's killer moves, if they are among the quiet moves just generated
 ; in [cursor,end), to the front of them, the first killer first

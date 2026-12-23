@@ -24,17 +24,14 @@ label structUpdate
 mov r3 0
 mov r4 0
 ; ---- white ----
-load8 r2 pm1
-load8 r0 pm2
+load16 r2 pm1
+load16 r0 pm3
 or r2 r2 r0
-load8 r0 pm3
+load16 r0 pm5
 or r2 r2 r0
-load8 r0 pm4
+shr r0 r2 8
 or r2 r2 r0
-load8 r0 pm5
-or r2 r2 r0
-load8 r0 pm6
-or r2 r2 r0
+and r2 r2 255
 store8 newFilesW r2
 load8 r0 wList ; king square
 and r1 r0 7
@@ -177,17 +174,14 @@ mul r5 r0 8
 add r4 r4 r5
 label structWPassed1
 ; ---- black ----
-load8 r2 pm9
-load8 r0 pm10
+load16 r2 pm9
+load16 r0 pm11
 or r2 r2 r0
-load8 r0 pm11
+load16 r0 pm13
 or r2 r2 r0
-load8 r0 pm12
+shr r0 r2 8
 or r2 r2 r0
-load8 r0 pm13
-or r2 r2 r0
-load8 r0 pm14
-or r2 r2 r0
+and r2 r2 255
 store8 newFilesB r2
 load8 r0 bList ; king square
 and r1 r0 7

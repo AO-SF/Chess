@@ -10,8 +10,7 @@ label repetition
 load8 r2 ply
 label repetitionFrames
 dec2 r2
-cmps r3 r2 0
-skipgt r3
+skipgts r2 0
 jmp repetitionHist
 load16 r4 r4 ; 2 plies back
 mov r5 r4
@@ -26,15 +25,13 @@ mov r3 0
 sub r2 r3 r2 ; index into histKeys
 label repetitionHistLoop
 load8 r3 histCount
-cmp r3 r2 r3
-skiplt r3
+skiplt r2 r3
 jmp repetitionNo
 mov r3 histKeys
 add r3 r3 r2
 add r3 r3 r2
 load16 r3 r3
-cmp r3 r3 r1
-skipneq r3
+skipneq r3 r1
 jmp repetitionYes
 inc2 r2
 jmp repetitionHistLoop

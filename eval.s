@@ -2,13 +2,11 @@
 
 ; evaluate() - returns r0=score from the side to move's point of view: the middle and end game scores blended
 ; by the phase, eg+(mg-eg)*phase/24 (phase capped at 24). The product is done on the magnitude of mg-eg
-; (as mul and div are unsigned), capped at 2730 so that it fits in 16 bits. Preserves r1-r4.
+; (as mul and div are unsigned), capped at 2730 so that it fits in 16 bits. Preserves r1 and r4.
 label evaluate
-push16 r1
-push16 r2
 load16 r0 scoreMg
-load16 r1 scoreEg
-sub r0 r0 r1 ; d=mg-eg
+load16 r3 scoreEg
+sub r0 r0 r3 ; d=mg-eg
 load8 r2 phase
 skiple r2 24
 mov r2 24
@@ -19,7 +17,7 @@ skiple r0 r5
 mov r0 2730
 mul r0 r0 r2
 div r0 r0 24
-add r0 r1 r0
+add r0 r3 r0
 jmp evaluateMop
 label evaluateNegative
 mov r5 0
@@ -29,7 +27,7 @@ skiple r0 r5
 mov r0 2730
 mul r0 r0 r2
 div r0 r0 24
-sub r0 r1 r0
+sub r0 r3 r0
 ; a bare king (one side has only its king, the other more): endgame.s
 label evaluateMop
 load8 r2 bCount
@@ -39,8 +37,6 @@ load8 r2 wCount
 skipneq r2 1
 jmp evaluateMopWhite
 label evaluateSide
-pop16 r2
-pop16 r1
 load8 r5 stm
 skipeq r5 0
 jmp evaluateBlack
@@ -57,12 +53,14 @@ label evaluateMopBlack
 load8 r2 wCount
 skipneq r2 1
 jmp evaluateSide ; both kings bare
+push16 r1
 mov r1 0
 mov r2 wList
 jmp evaluateBare
 
 ; white has a bare king (and black more)
 label evaluateMopWhite
+push16 r1
 mov r1 112
 mov r2 bList
 jmp evaluateBare

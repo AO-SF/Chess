@@ -32,7 +32,7 @@ const FrameSize 26
 aw fp 1
 ab ply 1
 ab stopFlag 1
-ab tickCount 1
+ab lastQuiet 1 ; for qsearch: 0 if the side to move is known not to be in check, else 1
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
@@ -41,16 +41,46 @@ const FutilityMargin 140 ; depth 1: skip quiet moves when eval+this can't reach 
 const DeltaPerRank 252 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
 const DeltaMargin 40
 
+;
+; Frame fields are words, big endian: small ones (depth, legal, stage, in check) are read with one load8 of their low byte.
+
 ; qsearch(r0=alpha, r1=beta) - returns r0=score: captures only, with the static evaluation as a lower bound
 ; ("stand pat"). It builds the same frame as search, with stage 2 (captures only), then shares search's move
 ; loop. It stands pat even in check: checks at the horizon don't get here (see searchHorizon), and deeper
-; qsearch nodes don't test for one.
+; qsearch nodes don't test for one. qsearchChild is for a move from a qsearch node, qsearch (with lastQuiet set)
+; for the first one.
+label qsearchChild
+; empty this ply's PV row (pvClear, pv.s)
+load8 r3 ply
+skiplt r3 PvPlies
+jmp qsearchChildNoPv
+mov r5 pvRowTable
+add r3 r3 r5
+load8 r3 r3
+mov r5 pvTable
+add r3 r3 r5
+mov r5 0
+store16 r3 r5
+label qsearchChildNoPv
+mov r3 1
+store8 lastQuiet r3
 label qsearch
+; count the node, and every TickInterval nodes see whether to stop (nodeTick)
+load16 r3 ramMax ; the stack's high water mark (RAM use)
+skiple r6 r3
+store16 ramMax r6
+load16 r3 nodesLow
+inc r3
+store16 nodesLow r3
+skipneq r3 0
+call nodesCarry
+and r3 r3 TickMask
+skipneq r3 0
 call nodeTick
-push16 r0
-call evaluate
+mov r4 r0
+call evaluate ; (keeps r1 and r4)
 mov r2 r0
-pop16 r0
+mov r0 r4
 skiplts r2 r1
 jmp qsearchStandPat ; eval>=beta
 skiples r2 r0
@@ -67,10 +97,8 @@ load16 r3 ramLimit
 skiplt r6 r3
 jmp qsearchStandPat ; out of RAM
 ; frame (legal starts at 1 so that no captures returns the stand pat score rather than a mate/stalemate)
-mov r5 fp
-load16 r4 r5
-mov r3 r6
-store16 r5 r3
+load16 r4 fp
+store16 fp r6
 push16 r4
 push16 r0
 push16 r1
@@ -79,27 +107,28 @@ push16 r3 ; depth
 push16 r2 ; best=eval
 mov r3 1
 push16 r3 ; legal
-mov r3 0
+load16 r3 fp
+add r3 r3 FrameSize
 push16 r3 ; cursor
 push16 r3 ; end
 mov r3 2
 push16 r3 ; stage
-mov r3 1
-push16 r3 ; in check: not known (qsearch doesn't test), so 1 for moverInCheckFast
+mov r4 r2
+load8 r0 lastQuiet
+skipeq r0 0
+call maybeInCheck ; (keeps r4)
+push16 r0 ; in check, or possibly (for the test for moves that expose the king)
 load16 r3 hashKey
 push16 r3 ; hash key
-push16 r2 ; eval
+push16 r4 ; eval
 mov r3 0
 push16 r3 ; PV move: none
-load16 r4 fp
-mov r5 r4
-inc12 r5
-store16 r5 r6
 call genCaps
 load16 r4 fp
-inc14 r4
-store16 r4 r6
-jmp searchNext
+mov r5 r4
+inc14 r5
+store16 r5 r6
+jmp searchNextFrame
 label qsearchStandPat
 mov r0 r2
 ret
@@ -110,21 +139,38 @@ ret
 ; if it left our king attacked, search the child with the window negated, take it back, and update
 ; best/alpha, returning at once on a beta cutoff. With no legal moves it's mate (-Mate+ply) or stalemate (0).
 label search
-push16 r0
-load8 r0 ply
-call pvClear
-pop16 r0
+; empty this ply's PV row (pvClear, pv.s)
+load8 r3 ply
+skiplt r3 PvPlies
+jmp searchNoPv
+mov r5 pvRowTable
+add r3 r3 r5
+load8 r3 r3
+mov r5 pvTable
+add r3 r3 r5
+mov r5 0
+store16 r3 r5
+label searchNoPv
 load16 r3 ramLimit
 skiplt r6 r3
-jmp searchLeaf ; out of RAM for more full-width plies
+jmp searchLeafUnknown ; out of RAM for more full-width plies
 skipgts r2 0
 jmp searchHorizon
 label searchNode ; (r2=0: in check at the horizon, so depth 1 with the check test already done)
+; count the node, and every TickInterval nodes see whether to stop (nodeTick)
+load16 r3 ramMax ; the stack's high water mark (RAM use)
+skiple r6 r3
+store16 ramMax r6
+load16 r3 nodesLow
+inc r3
+store16 nodesLow r3
+skipneq r3 0
+call nodesCarry
+and r3 r3 TickMask
+skipneq r3 0
 call nodeTick
-mov r5 fp
-load16 r4 r5
-mov r3 r6
-store16 r5 r3
+load16 r4 fp
+store16 fp r6
 push16 r4 ; old fp
 push16 r0 ; alpha
 push16 r1 ; beta
@@ -142,7 +188,7 @@ push16 r3 ; stage
 mov r0 1
 skipneq r2 0
 jmp searchCheckKnown
-call sideInCheck
+call sideInCheckFast
 label searchCheckKnown
 push16 r0 ; in check
 load16 r1 hashKey
@@ -150,11 +196,8 @@ push16 r1 ; hash key
 ; a repeated position is a draw
 load16 r4 fp
 load16 r4 r4 ; the parent's frame
-push16 r0
 call repetition
-cmp r1 r0 r0
-pop16 r0
-skipeqz r1
+skipeq r0 0
 jmp searchReturnZero
 call evaluate
 push16 r0 ; eval
@@ -178,9 +221,7 @@ label searchPvPush
 push16 r3 ; PV move (0 for none)
 ; Pruning, when not in check (r0=eval, r4=frame):
 load16 r4 fp
-mov r5 r4
-inc18 r5
-load16 r1 r5 ; in check
+load8 r1 r4 19 ; in check
 skipeq r1 0
 jmp searchGen
 mov r5 r4
@@ -189,8 +230,7 @@ load16 r1 r5 ; beta
 mov r3 MateNear
 skiplts r1 r3
 jmp searchGen ; no pruning near mate scores
-inc2 r5
-load16 r2 r5 ; depth
+load8 r2 r4 7 ; depth
 ; reverse futility (static null move): at depth 1-3, if eval-RfpMargin*depth>=beta, assume a cutoff
 skiples r2 3
 jmp searchNull
@@ -215,16 +255,13 @@ jmp searchGen
 skipges r0 r1
 jmp searchGen
 load8 r3 phase
-mov r5 NullMinPhase
-skipge r3 r5
+skipge r3 NullMinPhase
 jmp searchGen
 load16 r3 r4 ; parent's frame
 skipneq r3 0
 jmp searchNullOk ; (the root has no frame)
-inc16 r3
-load16 r3 r3
-mov r5 3
-skipneq r3 r5
+load8 r3 r3 17
+skipneq r3 3
 jmp searchGen
 label searchNullOk
 mov r5 r4
@@ -248,6 +285,18 @@ mov r0 ply
 load8 r3 r0
 inc r3
 store8 r0 r3
+; no move was made, and the side to move isn't in check (or our last move had been illegal): tell maybeInCheck so with a king
+; move from and to the king's own square
+mov r5 wList
+load8 r3 stm
+skipeq r3 0
+mov r5 bList
+load8 r3 r5
+shl r5 r3 8
+or r3 r3 r5
+store16 mkMove r3
+mov r3 WK
+store8 mkPiece r3
 ; child: search(-beta, -beta+1, depth-1-R) (beta and depth from the frame: stateSave clobbered r1)
 mov r5 r4
 inc4 r5
@@ -322,48 +371,81 @@ store16 r4 r6
 ; the cursor), and when the stage's moves run out, go to searchStageEnd.
 label searchNext
 load16 r4 fp
+label searchNextFrame ; (r4=fp; the moves end at the stack pointer)
 mov r5 r4
 inc12 r5
 load16 r0 r5 ; cursor
-inc2 r5
-load16 r1 r5 ; end
-skiplt r0 r1
+skiplt r0 r6
 jmp searchStageEnd
-inc2 r5
-load16 r2 r5 ; stage
-skipeq r2 1
-call pickBest
-label searchTake
+load8 r2 r4 17 ; stage
+skipneq r2 1
+jmp searchTakeFirst
+mov r3 r0
+inc2 r3
+skipneq r3 r6
+jmp searchTakeFirst ; the last capture: nothing to choose from
+; pick the best capture: the most valuable victim, then the least valuable attacker (r2=best so far, r3=its key)
+mov r2 r0
+mov r3 0
+label searchPickLoop
+load16 r4 r0
+and r1 r4 119
+shr r4 r4 8
+and r4 r4 119
+mov r5 BoardBase
+or r1 r1 r5
+or r4 r4 r5
+load8 r1 r1 ; victim
+load8 r4 r4 ; attacker
+mov r5 pieceRankTable
+add r1 r1 r5
+add r4 r4 r5
+load8 r1 r1
+load8 r4 r4
+shl r1 r1 4
+sub r1 r1 r4
+skipgt r1 r3
+jmp searchPickNext
+mov r3 r1
+mov r2 r0
+label searchPickNext
+inc2 r0
+skipge r0 r6
+jmp searchPickLoop
+; the move at the cursor takes its place in the list
 load16 r4 fp
 mov r5 r4
 inc12 r5
 load16 r1 r5
-load16 r0 r1
+load16 r3 r1
+load16 r0 r2
+store16 r2 r3
 inc2 r1
 store16 r5 r1
+load8 r2 r4 17
+jmp searchTaken
+label searchTakeFirst
+load16 r3 r0
+inc2 r0
+store16 r5 r0
+mov r0 r3
+label searchTaken ; r0=move, r2=stage, r4=frame
 ; at a PV node, after the PV move: skip it, and the rest of the search isn't on the PV any more
 mov r5 r4
 inc24 r5
 load16 r1 r5 ; PV move
 skipneq r1 0
 jmp searchTakeNotPv
-mov r5 r4
-inc16 r5
-load16 r2 r5 ; stage
 skipneq r2 4
 jmp searchTakeNotPv
-mov r2 0
-store8 followPv r2
+mov r3 0
+store8 followPv r3
 skipneq r0 r1
-jmp searchNext ; searched already
+jmp searchNextFrame ; searched already
 label searchTakeNotPv
 ; Delta pruning in qsearch: if even winning the victim (plus DeltaMargin) can't lift the eval to alpha, skip
 ; the move, and the rest too, as they come in MVV order (but not promotions, which gain more)
-mov r5 r4
-inc16 r5
-load16 r2 r5 ; stage
-mov r3 2
-skipeq r2 r3
+skipeq r2 2
 jmp searchTakeMove
 mov r2 FlagPromo
 and r2 r0 r2
@@ -420,7 +502,7 @@ skipeq r5 0
 jmp searchBadSecond
 load8 r5 r1
 skipneq r5 r3
-jmp searchNext ; guarded
+jmp searchNextFrame ; guarded
 label searchBadSecond
 inc2 r1
 and r5 r1 136
@@ -428,53 +510,105 @@ skipeq r5 0
 jmp searchTakeMove
 load8 r5 r1
 skipneq r5 r3
-jmp searchNext ; guarded
+jmp searchNextFrame ; guarded
 label searchTakeMove
 push16 r0
-call stateSave
-; moves from qsearch nodes don't need the hash key kept up to date
-mov r5 r4
-inc16 r5
-load16 r1 r5 ; stage
-cmp r1 r1 2
-mov r2 0
-skipneq r1
-mov r2 1
-store8 hashOff r2
-mov r0 r6
-dec18 r0
-load16 r0 r0 ; the move again
+; stateSave, inline
+load16 r1 castle
+push16 r1
+load16 r1 epSq
+push16 r1
+load16 r1 scoreMg
+push16 r1
+load16 r1 scoreEg
+push16 r1
+load16 r1 hashKey
+push16 r1
+load16 r1 structMg
+push16 r1
+load16 r1 structEg
+push16 r1
+load16 r1 filesW
+push16 r1
+; moves from qsearch nodes (stage 2) don't need the hash key kept up to date
+load8 r1 r4 17
+and r1 r1 2
+store8 hashOff r1
 call makeMove
 push16 r0
-call moverInCheckFast
+; does it leave our king attacked? Only possible for a king move or special move (but not a double push), when we were in check
+; (or may have been), or from a square on a line with the king
+load8 r1 mkPiece
+and r1 r1 7
+skipneq r1 6
+jmp searchMoverTest
+load16 r0 mkMove
+skip3 r0
+jmp searchMoverNormal
+mov r5 FlagKindMask
+and r1 r0 r5
+skipeq r1 FlagDouble
+jmp searchMoverTest
+label searchMoverNormal
+load16 r4 fp
+load8 r1 r4 19 ; in check
+skipeq r1 0
+jmp searchMoverTest
+load8 r1 stm ; (flipped: the mover is the other side)
+mov r2 bList
+skipeq r1 0
+mov r2 wList
+load8 r2 r2 ; king square (index 0)
+shr r0 r0 8
+and r0 r0 119 ; from
+sub r0 r0 r2
+mov r1 alignTable
+add r0 r0 r1
+add r0 r0 119
+load8 r0 r0
+skip0 r0
+jmp searchLegal
+label searchMoverTest
+call moverInCheck
 skipeq r0 0
 jmp searchIllegal
 load16 r4 fp
+label searchLegal
 mov r5 r4
-inc10 r5
-load16 r0 r5
-inc r0
-store16 r5 r0
+load8step r3 r5 11
+inc r3
+store8 r5 r3 ; legal
 ; Child search, with PVS: every move after the first gets a null window (-alpha-1,-alpha), except in qsearch,
 ; and is searched again with the full window if it beats alpha.
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
+load8 r2 r4 17 ; stage
+skipneq r2 2
+jmp searchQuiesce
+skiple r3 1
+jmp searchNullWindow
 inc2 r5
 load16 r0 r5 ; beta
-inc2 r5
-load16 r2 r5 ; depth
-dec r2
-call searchIsPvsMove
-skipeq r3 0
-jmp searchWindowFull
+jmp searchWindowSet
+label searchNullWindow
 mov r0 r1
-inc r0 ; null window: beta=alpha+1
-label searchWindowFull
+inc r0 ; beta=alpha+1
+label searchWindowSet
+load8 r2 r4 7 ; depth
+dec r2
 mov r3 0
 sub r0 r3 r0
 sub r1 r3 r1
-call searchChild
+load8 r3 ply
+inc r3
+store8 ply r3
+call search
+load8 r3 ply
+dec r3
+store8 ply r3
+mov r3 0
+sub r0 r3 r0 ; from our point of view
 ; search again?
 load16 r4 fp
 mov r5 r4
@@ -482,39 +616,70 @@ inc2 r5
 load16 r1 r5 ; alpha
 skipgts r0 r1
 jmp searchChildDone ; score<=alpha
-call searchIsPvsMove
-skipeq r3 0
+load8 r3 r4 11
+skipgt r3 1
 jmp searchChildDone ; it was a full window
-mov r5 r4
-inc4 r5
-load16 r1 r5 ; beta
-skiplts r0 r1
-jmp searchChildDone ; fails high anyway
-mov r5 r4
 inc2 r5
-load16 r1 r5 ; alpha
+load16 r2 r5 ; beta
+skiplts r0 r2
+jmp searchChildDone ; fails high anyway
+call remakeMove
+mov r3 0
+sub r0 r3 r2
+sub r1 r3 r1
+load8 r2 r4 7 ; depth
+dec r2
+load8 r3 ply
+inc r3
+store8 ply r3
+call search
+load8 r3 ply
+dec r3
+store8 ply r3
+mov r3 0
+sub r0 r3 r0 ; from our point of view
+jmp searchChildDone
+label searchQuiesce ; (r1=alpha)
 inc2 r5
 load16 r0 r5 ; beta
-inc2 r5
-load16 r2 r5 ; depth
-dec r2
 mov r3 0
 sub r0 r3 r0
 sub r1 r3 r1
-call searchChild
+load8 r3 ply
+inc r3
+store8 ply r3
+call qsearchChild
+load8 r3 ply
+dec r3
+store8 ply r3
+mov r3 0
+sub r0 r3 r0 ; from our point of view
 label searchChildDone
-push16 r0
-; take back: [move] [state (8 words)] [undo] [child score]
+; take back: [move] [state (8 words)] [undo]
+pop16 r1 ; undo
+push16 r0 ; score
 mov r0 r6
-dec22 r0
+dec20 r0
 load16 r0 r0
-mov r1 r6
-dec4 r1
-load16 r1 r1
 call unmakeMove
 pop16 r3 ; score
-dec2 r6 ; undo
-call stateRestore
+; stateRestore, inline
+pop16 r0
+store16 filesW r0
+pop16 r0
+store16 structEg r0
+pop16 r0
+store16 structMg r0
+pop16 r0
+store16 hashKey r0
+pop16 r0
+store16 scoreEg r0
+pop16 r0
+store16 scoreMg r0
+pop16 r0
+store16 epSq r0
+pop16 r0
+store16 castle r0
 dec2 r6 ; move
 load8 r5 stopFlag
 skipeq r5 0
@@ -524,7 +689,7 @@ mov r5 r4
 inc8 r5
 load16 r0 r5 ; best
 skipgts r3 r0
-jmp searchNext
+jmp searchNextFrame
 store16 r5 r3
 mov r5 r4
 inc4 r5
@@ -534,18 +699,15 @@ jmp searchCutoff
 dec2 r5
 load16 r0 r5 ; alpha
 skipgts r3 r0
-jmp searchNext
+jmp searchNextFrame
 store16 r5 r3
 load16 r0 r6 ; the move (just popped)
 call pvUpdate
 jmp searchNext
 label searchCutoff
 ; a quiet move that cut off becomes the first killer for this ply (the old first becomes the second)
-mov r5 r4
-inc16 r5
-load16 r0 r5 ; stage
-mov r1 1
-skipeq r0 r1
+load8 r0 r4 17 ; stage
+skipeq r0 1
 jmp searchCutoffDone
 load8 r0 ply
 skiplt r0 KillerPlies
@@ -597,13 +759,10 @@ jmp searchDone
 ; Futility pruning: at depth 1, not in check, if eval+FutilityMargin<=alpha no quiet move is likely to
 ; reach alpha, so skip them. The result is then at most max(best, eval+margin), an upper bound (and with no
 ; legal captures it's not mate or stalemate: we haven't looked).
-inc2 r5
-load16 r0 r5 ; in check
+load8 r0 r4 19 ; in check
 skipeq r0 0
 jmp searchQuiets
-mov r5 r4
-inc6 r5
-load16 r0 r5 ; depth
+load8 r0 r4 7 ; depth
 skipeq r0 1
 jmp searchQuiets
 mov r5 r4
@@ -630,8 +789,7 @@ mov r5 r4
 inc16 r5
 mov r0 1
 store16 r5 r0 ; stage 1
-inc2 r5
-load16 r0 r5
+load8 r0 r4 19
 store8 inCheck r0 ; (for castling)
 mov r6 r4
 inc26 r6
@@ -644,17 +802,14 @@ mov r5 r4
 inc14 r5
 store16 r5 r6
 call killersFirst
-jmp searchNext
+jmp searchNextFrame
 ; All moves searched: return the best score, or mate/stalemate if there were no legal moves
 label searchDone
 load16 r4 fp
-mov r5 r4
-inc10 r5
-load16 r0 r5 ; legal
+load8 r0 r4 11 ; legal
 skipeq r0 0
 jmp searchReturnBest
-inc8 r5
-load16 r0 r5 ; in check
+load8 r0 r4 19 ; in check
 skipneq r0 0
 jmp searchReturnZero ; stalemate
 load8 r0 ply
@@ -670,53 +825,46 @@ jmp searchReturn
 label searchReturnZero
 mov r0 0
 label searchReturn
-mov r5 fp
-load16 r4 r5
-load16 r3 r4
-store16 r5 r3
-mov r6 r4
+load16 r6 fp
+load16 r3 r6
+store16 fp r3
 ret
 
 ; Depth 0: after a full-width node's move that gives check, search the evasions full width, one ply more (+54 +/- 3
 ; Elo at 180+2, +43 +/- 5 at 600+5). That also finds the mates which standing pat misses. The extended node's own
 ; children can be extended once more; after that (ply over rootDepth+1) they stand pat.
 label searchHorizon
-load16 r4 fp
-skipneq r4 0
-jmp searchHorizonTest ; a root move's child
-inc16 r4
-load16 r4 r4 ; the parent's stage
-skipneq r4 2
-jmp searchLeaf ; the parent is a qsearch node
-label searchHorizonTest
 load8 r3 rootDepth
 inc r3
 load8 r4 ply
 skiple r4 r3
-jmp searchLeaf
+jmp searchLeafUnknown
 push16 r0
 push16 r1
-call sideInCheck
+call sideInCheckFast
 mov r2 r0
 pop16 r1
 pop16 r0
-skipneq r2 0
+skipeq r2 0
+jmp searchHorizonCheck
+store8 lastQuiet r2 ; not in check
 jmp searchLeaf
+label searchHorizonCheck
 mov r2 0
 jmp searchNode
 
 ; A leaf goes to qsearch, which doesn't look for repetitions, so check here for one after a quiet move from a
 ; full-width node (captures and moves from qsearch can't repeat a position, and qsearch nodes don't keep the
 ; hash key).
+label searchLeafUnknown
+mov r3 1
+store8 lastQuiet r3
 label searchLeaf
 load16 r4 fp
 skipneq r4 0
 jmp searchLeafRep ; a root move (the root has no frame)
-mov r5 r4
-inc16 r5
-load16 r5 r5
-mov r3 1
-skipeq r5 r3
+load8 r3 r4 17
+skipeq r3 1
 jmp qsearch ; the parent's stage isn't quiet moves
 label searchLeafRep
 push16 r0
@@ -726,104 +874,87 @@ call repetition
 mov r2 r0
 pop16 r1
 pop16 r0
-cmp r2 r2 r2
-skipneqz r2
+skipneq r2 0
 jmp qsearch
 mov r0 0
 ret
 
-; searchChild(r0=alpha, r1=beta, r2=depth) - searches the position after a move, one ply further from the root,
-; returning r0=the score from our point of view (the child's negated)
-label searchChild
-mov r5 ply
-load8 r3 r5
-inc r3
-store8 r5 r3
-call search
-mov r5 ply
-load8 r3 r5
-dec r3
-store8 r5 r3
-mov r3 0
-sub r0 r3 r0
+; remakeMove() - for searching a move's position again: sets makeMove's mkMove and mkPiece to it again, for maybeInCheck.
+; Called with the move, the state and the undo word on top of the stack. Uses r3, r5.
+label remakeMove
+mov r3 r6
+dec22 r3
+load16 r3 r3
+store16 mkMove r3
+and r3 r3 119
+mov r5 BoardBase
+or r3 r3 r5
+load8 r3 r3
+store8 mkPiece r3 ; (a promotion's new piece: maybeInCheck doesn't look at it for those)
 ret
 
-; searchIsPvsMove() - (r4=frame) returns r3=0 if the current move gets a null window first (not the first legal
-; move, and not in qsearch), else 1. Preserves r0-r2, r4.
-label searchIsPvsMove
-mov r5 r4
-inc16 r5
-load16 r3 r5 ; stage
-mov r5 2
-skipneq r3 r5
-jmp searchIsPvsMoveNo
-mov r5 r4
-inc10 r5
-load16 r3 r5 ; legal
-mov r5 1
-skipgt r3 r5
-jmp searchIsPvsMoveNo
-mov r3 0
+; sideInCheckFast() - sideInCheck just after makeMove (or remakeMove), most often without testing for attacks.
+; maybeInCheck() - returns r0=0 if the move just made can't have given check, else 1: a piece could give check from the to
+; square if that is on a line it moves along with the enemy king, or a knight's move away; and a discovered check needs the
+; from square to be on a line with the king. Special moves (other than double pushes) always might. Uses r0-r3, r5.
+db checkMaskTable 0,8,4,12,8,2,0,0 ; by piece type: the bits of alignTable (tables.s) for the way it gives check
+label sideInCheckFast
+call maybeInCheck
+skipneq r0 0
 ret
-label searchIsPvsMoveNo
-mov r3 1
-ret
-
-; moverInCheckFast() - moverInCheck after makeMove in the search, skipping the attack test when the move can't
-; have exposed the mover's king: not a king move or special move, not made in check (from the frame's flag,
-; which qsearch frames set as they don't know), and from a square not on a line with the king.
-label moverInCheckFast
-load8 r0 mkPiece
-and r0 r0 7
-mov r1 6
-skipneq r0 r1
-jmp moverInCheck ; king move
+jmp sideInCheck
+label maybeInCheck
 load16 r0 mkMove
 skip3 r0
-jmp moverInCheckFastNotSpecial
-jmp moverInCheck
-label moverInCheckFastNotSpecial
-load16 r1 fp
-inc18 r1
-load16 r1 r1
-skipeq r1 0
-jmp moverInCheck ; we were in check
-; the mover's king square (stm has flipped: the mover is the other side)
-load8 r1 stm
-mov r2 bList
-skipeq r1 0
+jmp maybeInCheckNormal
+mov r5 FlagKindMask
+and r1 r0 r5
+skipeq r1 FlagDouble
+jmp maybeInCheckYes
+label maybeInCheckNormal
 mov r2 wList
-load8 r2 r2 ; king square (index 0)
-shr r0 r0 8
-and r0 r0 119 ; from
-sub r0 r0 r2
-mov r1 alignTable
-add r0 r0 r1
-add r0 r0 119
-load8 r0 r0
+load8 r1 stm
+skipeq r1 0
+mov r2 bList
+load8 r2 r2 ; the king to move's square
+mov r3 alignTable
+add r3 r3 119
+sub r3 r3 r2
+shr r1 r0 8
+and r1 r1 119
+add r1 r1 r3
+load8 r1 r1 ; from
+skip0 r1
+jmp maybeInCheckTo
+label maybeInCheckYes
+mov r0 1
+ret
+label maybeInCheckTo
+and r1 r0 119
+add r1 r1 r3
+load8 r1 r1 ; to
+load8 r2 mkPiece
+and r2 r2 7
+mov r5 checkMaskTable
+add r2 r2 r5
+load8 r2 r2
+and r0 r1 r2
 skipeq r0 0
-jmp moverInCheck ; on a line with the king
-mov r0 0
+mov r0 1
 ret
 
-; nodeTick() - counts a node, and sets stopFlag when out of time. Preserves r0-r4.
+; nodesCarry() - after the low word wrapped to 0. Uses r3 (left 0).
+label nodesCarry
+load16 r3 nodes
+inc r3
+store16 nodes r3
+mov r3 0
+ret
+
+; nodeTick() - every TickInterval nodes: polls the front end, and sets stopFlag when out of time or nodes. Preserves r0-r4.
 label nodeTick
 push16 r0
 push16 r1
-; stack high water mark (RAM use)
-mov r0 ramMax
-load16 r1 r0
-skiple r6 r1
-store16 r0 r6
-call nodesInc
-mov r0 tickCount
-load8 r1 r0
-dec r1
-store8 r0 r1
-skipeq r1 0
-jmp nodeTickDone
-mov r1 TickInterval
-store8 r0 r1
 call pollHook
 ; node limit: stop once nodes>=nodeLimit (both 32 bit, big endian)
 mov r0 nodeLimit

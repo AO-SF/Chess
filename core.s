@@ -107,7 +107,8 @@ aw genRet 1 ; return address of the running move generator
 aw mkMove 1 ; makeMove/unmakeMove temporaries
 aw mkTo 1
 ab mkPiece 1
-aw nodes 2 ; 32 bit node/leaf count (big endian, as int32 library)
+aw nodes 1 ; 32 bit node/leaf count (big endian, as int32 library): the high word...
+aw nodesLow 1 ; ...and the low word
 
 db startposFen 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',0
 db badLayoutStr 'error: board not at 0x8100\n',0
@@ -132,6 +133,8 @@ store16 r0 r1
 ; evalBase for pieceOn/pieceOff (make.s), before anything sets up a position
 mov r0 evalTable
 sub r0 r0 128
+mov r1 BoardBase
+sub r0 r0 r1
 store16 evalBase r0
 call boardClear
 mov r0 startposFen
@@ -143,16 +146,10 @@ jmp setRamLimit
 
 ; nodesInc() - nodes++ (32 bit)
 label nodesInc
-mov r0 nodes
-inc2 r0
-load16 r1 r0
-inc r1
-store16 r0 r1
-skipeq r1 0
+load16 r3 nodesLow
+inc r3
+store16 nodesLow r3
+skipeq r3 0
 ret
-dec2 r0
-load16 r1 r0
-inc r1
-store16 r0 r1
-ret
+jmp nodesCarry
 

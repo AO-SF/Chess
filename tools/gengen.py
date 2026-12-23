@@ -53,6 +53,14 @@ def step(reg, d):
 import os
 RAY = int(os.environ.get('RAY', 1))
 
+def pushCap(make=True):
+	# r3 = the move from r2 to r0; made from scratch, as most pieces have no captures (quiet moves use a key kept in r1)
+	w('xor r3 r2 129')
+	w('shl r3 r3 8')
+	w('xor r3 r3 r0')
+	if make:
+		w('push16 r3')
+
 def rayCaps(side, d, prefix):
 	# the first square is read by its offset from the piece (most rays end there), so r0 is only set up after it
 	loop = newLabel(prefix + 'Ray')
@@ -75,14 +83,12 @@ def rayCaps(side, d, prefix):
 	w('jmp ' + end)
 	w('mov r0 r2')
 	step('r0', d)
-	w('xor r3 r0 r1')
-	w('push16 r3')
+	pushCap()
 	w('jmp ' + end)
 	w('label ' + hit)
 	w('skip%d r3' % side['enemyBit'])
 	w('jmp ' + end)
-	w('xor r3 r0 r1')
-	w('push16 r3')
+	pushCap()
 	w('label ' + end)
 
 def rayQuiets(side, d, prefix):
@@ -117,8 +123,7 @@ def leaper(side, offsets, bit, prefix):
 			w('jmp ' + nxt)
 			w('mov r0 r2')
 			step('r0', o)
-			w('xor r3 r0 r1')
-			w('push16 r3')
+			pushCap()
 			w('label ' + nxt)
 		return
 	w('mov r0 r2')
@@ -157,9 +162,10 @@ def pieceLoopStart(side, name):
 	w('inc r4')
 	w('mov r2 %d' % BOARD)
 	w('or r2 r2 r5')
-	w('mov r1 129')
-	w('xor r1 r5 r1')
-	w('shl r1 r1 8')
+	if name == 'genQuiets':
+		w('mov r1 129')
+		w('xor r1 r5 r1')
+		w('shl r1 r1 8')
 	w('load8 r5 r2')
 	# dispatch on type: bit 2 clear = slider (bit 0 diagonal, bit 1 orthogonal); else P=4 N=5 K=6
 	w('skip2 r5')
@@ -200,21 +206,14 @@ def genFunction(side, caps):
 		capL = fwd - 1  # +15 / -17
 		capR = fwd + 1  # +17 / -15
 		a = newLabel(pre + 'Pawn')
-		w('mov r0 r2')
-		step('r0', capL)
-		w('load8 r3 r0')
-		w('skip%d r3' % side['enemyBit'])
-		w('jmp ' + a)
-		w('xor r3 r0 r1')
-		w('push16 r3')
-		w('label ' + a)
-		step('r0', capR - capL)
-		w('load8 r3 r0')
-		w('skip%d r3' % side['enemyBit'])
-		w('jmp ' + loop)
-		w('xor r3 r0 r1')
-		w('push16 r3')
-		w('jmp ' + loop)
+		for off, nxt in ((capL, a), (capR, loop)):
+			w('load8 r3 r2 %d' % off)
+			w('skip%d r3' % side['enemyBit'])
+			w('jmp ' + nxt)
+			w('mov r0 r2')
+			step('r0', off)
+			pushCap()
+			w('jmp ' + loop if nxt == loop else 'label ' + a)
 		# promotions: captures both ways and the push
 		w('label ' + promo)
 		w('mov r0 r2')
@@ -226,7 +225,7 @@ def genFunction(side, caps):
 			w('load8 r3 r0')
 			w('skip%d r3' % b)
 			w('jmp ' + nxt)
-			w('xor r3 r0 r1')
+			pushCap(False)
 			pushPromos()
 			w('label ' + nxt)
 		w('jmp ' + loop)
@@ -372,22 +371,16 @@ def attacked(side):
 	fwd = side['fwd']
 	w('mov r2 %d' % side['P'])
 	w('load8 r3 r0 %d' % -(fwd + 1))
-	w('cmp r3 r3 r2')
-	w('skipneq r3')
+	w('skipneq r3 r2')
 	w('jmp ' + yes)
 	w('load8 r3 r0 %d' % -(fwd - 1))
-	w('cmp r3 r3 r2')
-	w('skipneq r3')
+	w('skipneq r3 r2')
 	w('jmp ' + yes)
-	for piece, offs in ((side['N'], KNIGHT), (side['K'], KING)):
-		if piece == side['K']:
-			continue
-		w('mov r2 %d' % piece)
-		for o in offs:
-			w('load8 r3 r0 %d' % o)
-			w('cmp r3 r3 r2')
-			w('skipneq r3')
-			w('jmp ' + yes)
+	w('mov r2 %d' % side['N'])
+	for o in KNIGHT:
+		w('load8 r3 r0 %d' % o)
+		w('skipneq r3 r2')
+		w('jmp ' + yes)
 	# sliders: the first non-empty square along each ray
 	for mask, val, dirs in ((0xFD, side['diag'], DIAG), (0xFE, side['orth'], ORTH)):
 		w('mov r2 %d' % mask)
@@ -408,17 +401,19 @@ def attacked(side):
 			w('jmp ' + loop)
 			w('label %sHit' % loop)
 			w('and r3 r3 r2')
-			w('cmp r3 r3 r4')
-			w('skipneq r3')
+			w('skipneq r3 r4')
 			w('jmp ' + yes)
 			w('label %sEnd' % loop)
-	# king
-	w('mov r2 %d' % side['K'])
-	for o in KING:
-		w('load8 r3 r0 %d' % o)
-		w('cmp r3 r3 r2')
-		w('skipneq r3')
-		w('jmp ' + yes)
+	# king: a step away from t
+	w('load8 r1 %sList' % side['own'])
+	w('mov r2 chebTable')
+	w('add r2 r2 r0')
+	w('sub r2 r2 r1')
+	w('mov r3 %d' % ((119 - BOARD) & 0xFFFF))
+	w('add r2 r2 r3')
+	w('load8 r2 r2')
+	w('skipneq r2 1')
+	w('jmp ' + yes)
 	w('mov r0 0')
 	w('ret')
 	w('label ' + yes)

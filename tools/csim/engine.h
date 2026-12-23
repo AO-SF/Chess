@@ -30,7 +30,7 @@ enum { StackBase=0x822B }; // lineBuf's address, where the search's stack starts
 #define COUNTERS(X) X(Const) X(Iter) X(RootMove) X(Node) X(QNode) X(QGen) X(Eval) X(Bare) X(Quiet) X(Capture) X(HashOn) X(Special) \
 	X(Struct) X(Attack) X(AttackStep) X(GenCaps) X(GenQuiets) X(Leaper) X(Pawn) X(Ray) X(RayStep) X(CapMove) X(QuietMove) \
 	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
-	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(RookMove) X(BishopCap) X(Extra)
+	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(MaybeCheck) X(RookMove) X(BishopCap) X(Extra)
 enum {
 #define X(n) C##n,
 	COUNTERS(X)
@@ -74,6 +74,7 @@ typedef struct {
 	uint16_t hist[HistMax]; int histCount;
 	// search
 	uint32_t timeNode; // no need to look at the clock before this many nodes
+	Move mkMove; int mkPiece; // the last move made, for maybeInCheck
 	int ply, stop, tick, followPv, hashOff, ramMax, ramLimit, depthLimit;
 	uint32_t nodes, nodeLimit; int timeLimit, softLimit;
 	Move killers[KillerPlies][2], pv[PvPlies+1][PvPlies+1];
@@ -207,7 +208,7 @@ INLINE void listRestore(Engine *e, int sq, int c, int i) {
 static void makeMove(Engine *e, Move m, Undo *u) {
 	const Params *p=e->p; int from=(m>>8)&0x77, to=m&0x77, pc=e->b[from], cap=e->b[to], c=side(pc), dirty=0, t=pc&7;
 	uint16_t key=0;
-	u->st=e->s; u->cap=cap;
+	u->st=e->s; u->cap=cap; e->mkMove=m; e->mkPiece=pc;
 	e->s.ep=0;
 	if (e->s.castle) e->s.castle&=castleMask[from]&castleMask[to];
 	e->s.score+=pst(e,pc,to)-pst(e,pc,from);
@@ -431,7 +432,7 @@ static int elapsed(const Engine *e) { // ms, as the board's 16 ms clock would sh
 	return (int)(t/64000)&~15;
 }
 static void nodeTick(Engine *e, int sp) {
-	if (sp+6>e->ramMax) e->ramMax=sp+6;
+	if (sp>e->ramMax) e->ramMax=sp;
 	++e->nodes;
 	if (--e->tick) return;
 	e->tick=4;
@@ -477,12 +478,21 @@ static const uint8_t *alignTable(void) {
 	static uint8_t t[239]; static int done;
 	if (!done) {
 		for (int a=0;a<128;++a) for (int b=0;b<128;++b) if (!((a|b)&0x88) && a!=b) {
-			int f=(a&7)-(b&7), r=(a>>4)-(b>>4); if (!f || !r || abs(f)==abs(r)) t[a-b+119]=1; }
+			int f=(a&7)-(b&7), r=(a>>4)-(b>>4); t[a-b+119]=!f || !r?1|4:abs(f)==abs(r)?1|8:abs(f*r)==2?2:0; }
 		done=1;
 	}
 	return t;
 }
 static const uint8_t *align;
+// can the move just made have given check? (cheaper than looking; as maybeInCheck in search.s)
+static int maybeInCheck(Engine *e) {
+	static const uint8_t mask[8]={0,8,4,12,8,2,0,0}; Move m=e->mkMove;
+	COUNT(MaybeCheck,1);
+	if ((m&8) && (m&0x8888)!=FlagDouble) return 1;
+	int k=e->list[e->stm][0]; const uint8_t *t=align+119-k;
+	return (t[m>>8&0x77]&1) || (t[m&0x77]&mask[e->mkPiece&7]);
+}
+static int sideInCheckFast(Engine *e) { return maybeInCheck(e) && sideInCheck(e); }
 
 // ideas being tried: does a queen or knight move beside the enemy king mate? (mode 2: any queen or rook check too)
 static int mateProbe(Engine *e, int mode) {
@@ -527,7 +537,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 	const Params *p=e->p; Frame f; Move l[256], *cur, *end; int eval, best, val;
 	if (e->ply<PvPlies) e->pv[e->ply][0]=0;
 	int horizon=!up || up->stage!=2, known=-1;
-	if (p->horizonExt && depth<=0 && horizon && sp<e->ramLimit && e->ply<=e->rootDepth+p->horizonExt && (known=sideInCheck(e))) depth=1;
+	if (p->horizonExt && depth<=0 && horizon && sp<e->ramLimit && e->ply<=e->rootDepth+p->horizonExt && (known=sideInCheckFast(e))) depth=1;
 	if (depth<=0 || sp>=e->ramLimit) { // searchLeaf: qsearch
 		if (!up || up->stage==1) { COUNT(LeafRep,1); if (repetition(e,e->s.key,up)) return 0; }
 		if (horizon && p->horizonMate && (known=known<0?sideInCheck(e):known) && sp<e->ramLimit && !hasLegalMove(e)) return -Mate+e->ply;
@@ -539,13 +549,13 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		if (eval>alpha) alpha=eval;
 		if (eval+p->standMargin<=alpha || e->ply>=MaxPly || sp>=e->ramLimit) return eval;
 		COUNT(QGen,1);
-		f.up=up; f.key=e->s.key; f.stage=2; f.incheck=1; f.eval=eval; f.legal=1; f.pv=0; best=eval; depth=0;
+		f.up=up; f.key=e->s.key; f.stage=2; f.incheck=known<0?maybeInCheck(e):0; f.eval=eval; f.legal=1; f.pv=0; best=eval; depth=0;
 		cur=l; end=genCaps(e,l);
 	} else {
 		COUNT(Node,1);
 		nodeTick(e,sp);
 		f.up=up; f.key=e->s.key; f.stage=0; f.legal=0; best=-Inf;
-		f.incheck=known<0?sideInCheck(e):known;
+		f.incheck=known<0?sideInCheckFast(e):known;
 		if (f.incheck && depth<=p->chkExt && e->ply<=e->rootDepth+2) ++depth;
 		if (repetition(e,f.key,up)) return 0;
 		eval=f.eval=evaluate(e);
@@ -565,6 +575,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 			if (!f.pv && depth>=p->nullDepth && eval>=beta && e->s.phase>=p->nullPhase && (!up || up->stage!=3)) {
 				State s=e->s; COUNT(Null,1);
 				f.stage=3; e->s.ep=0; e->stm^=1; e->s.key^=HashSide; ++e->ply;
+				e->mkMove=e->list[e->stm][0]*257; e->mkPiece=K;
 				int d=depth-1-p->nullR; if (d>=p->nullDeep) --d;
 				val=-search(e,-beta,-beta+1,d,sp+44,&f);
 				--e->ply; e->stm^=1; e->s=s; f.stage=0;
@@ -575,7 +586,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		if (f.pv) { f.stage=4; l[0]=f.pv; cur=l; end=l+1; }
 		else { cur=l; end=genCaps(e,l); }
 	}
-	int c=e->stm, frame=sp+26, call=p->lmrDepth<99 || p->capRed?26:24; // (a reduction is kept on the stack)
+	int c=e->stm, frame=sp+26, call=p->lmrDepth<99 || p->capRed?24:22; // (a reduction is kept on the stack)
 	for (;;) {
 		if (cur>=end) { // searchStageEnd
 			if (f.stage==4) { f.stage=0; cur=l; end=genCaps(e,l); continue; }
@@ -627,7 +638,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		// (moverInCheckFast: no test for a move that can't expose the king)
 		{
 			int k=e->list[c][0], from=(m>>8)&0x77;
-			if ((k==(m&0x77) || (m&8) || f.incheck || align[from-k+119]) && kingAttacked(e,c)) { unmakeMove(e,m,&u); continue; }
+			if ((k==(m&0x77) || ((m&8) && (m&0x8888)!=FlagDouble) || f.incheck || (align[from-k+119]&1)) && kingAttacked(e,c)) { unmakeMove(e,m,&u); continue; }
 		}
 		++f.legal;
 		int red=0;
@@ -637,7 +648,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		int full=f.stage==2 || f.legal<=1;
 		++e->ply;
 		val=-search(e,full?-beta:-alpha-1,-alpha,depth-1-red,listEnd+call,&f);
-		if (val>alpha && (red || (!full && val<beta))) { COUNT(Research,1); val=-search(e,-beta,-alpha,depth-1,listEnd+call,&f); }
+		if (val>alpha && (red || (!full && val<beta))) { COUNT(Research,1); e->mkMove=m; e->mkPiece=e->b[m&0x77]; val=-search(e,-beta,-alpha,depth-1,listEnd+call,&f); }
 		--e->ply;
 		unmakeMove(e,m,&u);
 		if (e->stop) return 0;
@@ -697,7 +708,7 @@ static void rootSearch(Engine *e) {
 			if (alpha==-Inf) v=-search(e,-Inf,Inf,e->rootDepth-1,sp,NULL);
 			else {
 				v=-search(e,-alpha-1,-alpha,e->rootDepth-1,sp,NULL);
-				if (v>alpha && !e->stop) v=-search(e,-Inf,-alpha,e->rootDepth-1,sp-2,NULL);
+				if (v>alpha && !e->stop) { e->mkMove=l[i]; e->mkPiece=e->b[l[i]&0x77]; v=-search(e,-Inf,-alpha,e->rootDepth-1,sp-2,NULL); }
 			}
 			e->ply=0; unmakeMove(e,l[i],&u);
 			if (e->stop) break;

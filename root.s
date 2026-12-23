@@ -9,7 +9,8 @@ const RamDefault 1500
 const RamMin 1000
 const RamMax 1900
 const MaxDepth 40
-const TickInterval 4 ; check the time (and node limit) every this many nodes: on the board 4 nodes take ~0.2 s
+const TickInterval 4 ; (a power of 2) check the time (and node limit) every this many nodes: on the board 4 nodes take ~0.2 s
+const TickMask 3 ; TickInterval-1
 aw timeLimit 1 ; ms, 0 for none: the search stops there
 aw softLimit 1 ; ms: no new iteration starts after this (set with timeLimit)
 aw searchStart 1 ; ms (16 bit monotonic time)
@@ -48,9 +49,6 @@ mov r0 nodes
 store16 r0 r1
 inc2 r0
 store16 r0 r1
-mov r0 tickCount
-mov r1 TickInterval
-store8 r0 r1
 mov r0 rootBestMove
 mov r1 0
 store16 r0 r1
@@ -226,6 +224,7 @@ sub r1 r0 r1
 mov r0 NegInf
 load8 r2 rootDepth
 dec r2
+call remakeMove
 call search
 label rootSearched
 mov r1 0

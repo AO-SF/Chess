@@ -54,7 +54,7 @@ jmp pieceOnOffStruct ; P, K (N has bit 0 set)
 label pieceOnOffEval
 ; r2=address of the middle game byte: the side's set of tables (see zone.s)+(type-1)*128+sq (black: the mirrored
 ; square, and the opposite sign)
-and r2 r1 119
+mov r2 r1
 and r5 r0 7
 skipneq r5 2
 jmp rookOnOff ; (and back: a rook's file, files.s)
@@ -129,6 +129,31 @@ pop16 r3
 pop16 r2
 ret
 
+; pawnMoved(r1, r2=square pointers, r3=pawn) - toggles the pawn's bits for both squares. Preserves r1, r2.
+label pawnMoved
+and r4 r3 8
+mov r5 pm0
+add r4 r4 r5
+shr r5 r2 4
+and r5 r5 7
+add r5 r5 r4
+and r0 r2 7
+mov r3 1
+shl r3 r3 r0
+load8 r0 r5
+xor r0 r0 r3
+store8 r5 r0
+shr r5 r1 4
+and r5 r5 7
+add r5 r5 r4
+and r0 r1 7
+mov r3 1
+shl r3 r3 r0
+load8 r0 r5
+xor r0 r0 r3
+store8 r5 r0
+ret
+
 ; pawnToggleIf(r0=piece, r1=square pointer) - pawnToggle if the piece is a pawn. Preserves r0-r4.
 label pawnToggleIf
 and r5 r0 7
@@ -191,7 +216,7 @@ aw hashKey 1
 aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
 aw structEg 1
 ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
-aw evalBase 1 ; evalTable-128, set at startup: the base for zoneSetW/zoneSetB (no label arithmetic)
+aw evalBase 1 ; evalTable-128-BoardBase (so that square pointers can be added), set at startup: the base for zoneSetW/zoneSetB (no label arithmetic)
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 
@@ -257,25 +282,99 @@ load8 r5 castle
 and r0 r0 r5
 store8 castle r0
 label makeMoveCastleDone
-; the piece leaves from and arrives on to
-mov r0 r3
-push16 r1
-mov r1 r2
-call pieceOff
-pop16 r1
-mov r0 r3
-call pieceOn
+; the piece leaves from and arrives on to: as pieceOff and pieceOn, but together. First the hash key
+load8 r5 hashOff
+skipeq r5 0
+jmp makeMoveNoHash
+and r0 r3 15
+shl r0 r0 8
+mov r5 40503
+add r3 r0 r1
+mul r3 r3 r5
+shr r4 r3 7
+xor r3 r3 r4
+mul r3 r3 r5
+shr r4 r3 9
+xor r3 r3 r4
+add r0 r0 r2
+mul r0 r0 r5
+shr r4 r0 7
+xor r0 r0 r4
+mul r0 r0 r5
+shr r4 r0 9
+xor r0 r0 r4
+xor r0 r0 r3
+load16 r4 hashKey
+xor r0 r0 r4
+store16 hashKey r0
+load8 r3 mkPiece
+label makeMoveNoHash
+; what else changes, by type: B, Q, N nothing; R its file; P, K the structure
+and r5 r3 7
+skip2 r3
+jmp makeMoveSlider
+skip0 r3
+jmp makeMoveStructPiece
+; the values: the to square's less the from square's
+label makeMoveValues ; r5=type
+shl r5 r5 7
+skip5 r3
+jmp makeMoveValuesBlack
+load16 r0 zoneBaseW
+add r5 r5 r0
+add r4 r1 r5
+add r3 r2 r5
+load8 r5 r4
+load8 r0 r3
+sub r5 r5 r0
+load16 r0 scoreMg
+add r0 r0 r5
+store16 scoreMg r0
+load8step r5 r4 8
+load8step r0 r3 8
+sub r5 r5 r0
+load16 r0 scoreEg
+add r0 r0 r5
+store16 scoreEg r0
+jmp makeMoveValuesDone
+label makeMoveValuesBlack
+load16 r0 zoneBaseB
+add r5 r5 r0
+xor r4 r1 112
+add r4 r4 r5
+xor r3 r2 112
+add r3 r3 r5
+load8 r5 r3
+load8 r0 r4
+sub r5 r5 r0
+load16 r0 scoreMg
+add r0 r0 r5
+store16 scoreMg r0
+load8step r5 r3 8
+load8step r0 r4 8
+sub r5 r5 r0
+load16 r0 scoreEg
+add r0 r0 r5
+store16 scoreEg r0
+label makeMoveValuesDone
+load8 r3 mkPiece
+load16 r4 mkUndo
 skip6 r4
 jmp makeMoveCapture
 label makeMoveCaptureDone
 mov r0 Empty
 store8 r2 r0
 store8 r1 r3
-mov r0 r2
-mov r2 wList
+; and in its list
+load8 r5 r2 8 ; index
+mov r0 r1
+inc8 r0
+store8 r0 r5
+mov r0 wList
 skip5 r3
-mov r2 bList
-call listMoveSq
+mov r0 bList
+add r0 r0 r5
+store8 r0 r1
 ; special moves (bit 3 set): which kind?
 load16 r0 mkMove
 skip3 r0
@@ -317,6 +416,43 @@ and r0 r3 7
 skipneq r0 1
 call pairCome
 jmp makeMoveFinish
+label makeMoveSlider
+skipeq r5 2
+jmp makeMoveValues
+; a rook: its file's value, if it changes file (files.s)
+xor r0 r1 r2
+and r0 r0 7
+skipneq r0 0
+jmp makeMoveValues
+push16 r1
+push16 r2
+mov r0 r3
+and r5 r2 7
+mov r3 1
+push16 r1
+shl r1 r3 r5
+load16 r2 filesW
+call rookFileAdd ; (r3=1: off)
+pop16 r1
+and r5 r1 7
+mov r3 1
+shl r1 r3 r5
+load16 r2 filesW
+mov r3 0
+call rookFileAdd
+pop16 r2
+pop16 r1
+load8 r3 mkPiece
+mov r5 2
+jmp makeMoveValues
+label makeMoveStructPiece
+mov r0 1
+store8 structDirty r0
+skip1 r3
+call pawnMoved ; (pawn: bit 1 clear; king: set)
+load8 r3 mkPiece
+and r5 r3 7
+jmp makeMoveValues
 label makeMoveDouble
 ; the square passed over: rank 3 is rank 4 with bit 4 flipped (rank 6 is rank 5 likewise)
 load16 r0 mkTo
@@ -393,31 +529,117 @@ ret
 ; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
 ; record its list index in the undo information
 label makeMoveCapture
-mov r0 r4
-call pieceOff
-mov r0 r4
-call phaseSub
-and r0 r4 7
-skipneq r0 1
-call pairGone
-push16 r1
 push16 r2
-push16 r3
-push16 r4
+; as pieceOff and phaseSub, together: the hash key...
+load8 r5 hashOff
+skipeq r5 0
+jmp makeMoveCaptureNoHash
+and r0 r4 15
+shl r0 r0 8
+add r0 r0 r1
+mov r5 40503
+mul r0 r0 r5
+shr r3 r0 7
+xor r0 r0 r3
+mul r0 r0 r5
+shr r3 r0 9
+xor r0 r0 r3
+load16 r3 hashKey
+xor r0 r0 r3
+store16 hashKey r0
+label makeMoveCaptureNoHash
+; ...what else changes by type, the phase...
+and r3 r4 7
+skipneq r3 4
+call pawnGone
+skipneq r3 2
+call rookGone
+skipneq r3 1
+call pairGone
+and r5 r4 15
+mov r0 phaseTable
+add r0 r0 r5
+load8 r0 r0
+load8 r2 phase
+sub r2 r2 r0
+store8 phase r2
+; ...and its values: the type's base ones and those of its square
+shl r5 r5 2
+mov r0 evalBaseTable
+add r5 r5 r0
+shl r3 r3 7
+skip5 r4
+jmp makeMoveCaptureBlack
+load16 r0 zoneBaseW
+add r3 r3 r0
+add r3 r3 r1
+load16 r0 r5
+load8 r2 r3
+add r2 r2 r0
+load16 r0 scoreMg
+sub r0 r0 r2
+store16 scoreMg r0
+inc2 r5
+load16 r0 r5
+load8step r2 r3 8
+add r2 r2 r0
+load16 r0 scoreEg
+sub r0 r0 r2
+store16 scoreEg r0
+jmp makeMoveCaptureList
+label makeMoveCaptureBlack
+load16 r0 zoneBaseB
+add r3 r3 r0
+xor r0 r1 112
+add r3 r3 r0
+load16 r0 r5
+load8 r2 r3
+sub r2 r2 r0
+load16 r0 scoreMg
+add r0 r0 r2
+store16 scoreMg r0
+inc2 r5
+load16 r0 r5
+load8step r2 r3 8
+sub r2 r2 r0
+load16 r0 scoreEg
+add r0 r0 r2
+store16 scoreEg r0
+label makeMoveCaptureList
 mov r0 r1
 call listRemove
-pop16 r4
 shl r0 r0 8
+load16 r1 mkTo
+load8 r4 r1
 or r0 r0 r4
 store16 mkUndo r0
-pop16 r3
 pop16 r2
-pop16 r1
+load8 r3 mkPiece
 jmp makeMoveCaptureDone
+
+; pawnGone(r1=square pointer, r4=pawn), rookGone(r1, r4=rook) - parts of a capture. They preserve r1, r3 and r4.
+label pawnGone
+mov r0 1
+store8 structDirty r0
+mov r0 r4
+jmp pawnToggle
+label rookGone
+push16 r1
+mov r0 r4
+and r5 r1 7
+mov r3 1
+shl r1 r3 r5
+load16 r2 filesW
+call rookFileAdd ; (r3=1: off)
+pop16 r1
+mov r3 2
+ret
 
 ; unmakeMove(r0=move, r1=undo) - takes back a move made by makeMove (castle, epSq and score are restored by
 ; the caller)
 label unmakeMove
+skip3 r0
+jmp unmakePlain
 store16 mkMove r0
 store16 mkUndo r1
 mov r2 stm
@@ -499,6 +721,57 @@ mov r2 wList
 skip5 r3
 mov r2 bList
 jmp listMoveSq
+; the usual case, no special move
+label unmakePlain
+push16 r1 ; undo
+load8 r3 stm
+xor r3 r3 1
+store8 stm r3
+mov r5 BoardBase
+and r1 r0 119
+or r1 r1 r5 ; r1=to
+shr r2 r0 8
+and r2 r2 119
+or r2 r2 r5 ; r2=from
+load8 r3 r1 ; r3=piece
+store8 r2 r3
+load8 r5 r1 8 ; its list entry
+mov r0 r2
+inc8 r0
+store8 r0 r5
+mov r0 wList
+skip5 r3
+mov r0 bList
+add r0 r0 r5
+store8 r0 r2
+and r0 r3 7
+skipneq r0 6
+jmp unmakePlainKing
+skipneq r0 4
+call pawnMoved
+label unmakePlainCaptured
+pop16 r0
+store8 r1 r0
+skip6 r0
+jmp unmakePlainCapture
+ret
+label unmakePlainKing
+skip5 r3
+jmp unmakePlainKingBlack
+call zoneSetB
+jmp unmakePlainCaptured
+label unmakePlainKingBlack
+call zoneSetW
+jmp unmakePlainCaptured
+label unmakePlainCapture
+and r5 r0 7
+skipneq r5 4
+call pawnToggle ; a captured pawn back
+shr r2 r0 8
+mov r0 r1
+mov r1 r2
+jmp listRestore
+
 label unmakeMoveZone
 push16 r1
 load8 r0 mkPiece

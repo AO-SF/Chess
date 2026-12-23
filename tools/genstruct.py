@@ -81,7 +81,15 @@ def side(white):
 	# F (files with pawns) in r2, and the pawn count in r1 for doubled pawns (only if some term needs them)
 	needF = True  # (files.s)
 	needCount = wt('doubled') != [0, 0]
-	if needF:
+	if not needCount:  # (two ranks at a time)
+		w('load16 r2 pm%d' % (own + 1))
+		for r in (3, 5):
+			w('load16 r0 pm%d' % (own + r))
+			w('or r2 r2 r0')
+		w('shr r0 r2 8')
+		w('or r2 r2 r0')
+		w('and r2 r2 255')
+	elif needF:
 		if needCount:
 			w('mov r1 0')
 		for r in ranks:

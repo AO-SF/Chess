@@ -26,7 +26,7 @@ ab egFlip 1 ; 0 when white is the strong side, 0x70 when black is
 ab egBareToMove 1 ; 1 if the bare king's side is to move
 
 ; evaluateBare(r0=score from white's point of view, r1=egFlip, r2=the strong side's piece list) - jumped to from
-; evaluate (which restores r1 and r2 at evaluateSide); preserves r3 and r4. Ends at evaluateSide with r0 updated.
+; evaluate, which pushed r1 (restored here); preserves r1, r3 and r4. Ends at evaluateSide with r0 updated.
 label evaluateBare
 push16 r3
 push16 r4
@@ -293,6 +293,7 @@ jmp egDone
 label egDone
 pop16 r4
 pop16 r3
+pop16 r1
 jmp evaluateSide
 
 ; egCheb(r0=square, r1=square) - returns r0=the king distance between them
