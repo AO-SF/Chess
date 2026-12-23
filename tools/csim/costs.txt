@@ -26,7 +26,8 @@ PickStep 126.40
 KillerStep 64.79
 Null 1251.65
 LeafRep 0.00
-RepStep 130.21
+RepTest 80
+RepStep 75
 Delta 0.00
 Guard 0.00
 Research 204.47

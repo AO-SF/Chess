@@ -321,6 +321,10 @@ Against other engines: at 180+2 -2 +/- 8 (Stockfish, 20 nodes) and +13 +/- 9 (ro
 and +22 +/- 14 (4000). `chessplay` keeps the four sets it had (`tools/evalweights-play.json`), as a second copy would not fit in flash.
 `tools/csim/fit.c` can't fit files with a `setmap` yet.
 
+**Repetitions** (2026-12-23) are only looked for where one is possible: not after a capture or a pawn move, nor two plies back, and the
+game's history (32 positions, was 16) starts again at each capture or pawn move. +11 +/- 2 at 180+2 (20000 games in `csim`), +11 +/- 4 at
+600+5 (8000); +7 of it isn't the time saved but fewer false draws, as different positions can have the same 16 bit key.
+
 Tried and not worth it: pattern tables (n-tuples: the pieces on a few neighbouring squares index a table of learned values). Free they
 are +115 at 180+2 with huge tables, and +57 with one of 1331 entries shared by the whole board, but every move changes several patterns,
 seen from both sides: with the lookups' estimated cost (2.3 ms a move) that is +6 +/- 8, and the other forms were no better.

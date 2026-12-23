@@ -22,14 +22,14 @@ typedef uint16_t Move;
 // piece codes (core.s): type in bits 0-2, 8+16 black, 32 white
 enum { B=1, R=2, Q=3, P=4, N=5, K=6, White=32, Black=24, Empty=64 };
 enum { FlagDouble=0x0008, FlagEp=0x0088, FlagCastle=0x8008, FlagPromo=0x0808 };
-enum { Inf=32000, Mate=30000, MateNear=29800, MaxPly=40, PvPlies=8, KillerPlies=16, HistMax=16, HashSide=23387 };
+enum { Inf=32000, Mate=30000, MateNear=29800, MaxPly=40, PvPlies=8, KillerPlies=16, HistMax=32, HashSide=23387 };
 enum { NodeMsMax=100 }; // more board time than any node takes (they average ~14 ms)
-enum { StackBase=0x82AB }; // lineBuf's address, where the search's stack starts (build.sh --verbose shows it)
+enum { StackBase=0x82CB }; // lineBuf's address, where the search's stack starts (build.sh --verbose shows it)
 
 // the kinds of work counted for the cost model
 #define COUNTERS(X) X(Const) X(Iter) X(RootMove) X(Node) X(QNode) X(QGen) X(Eval) X(Bare) X(Quiet) X(Capture) X(HashOn) X(Special) \
 	X(Struct) X(Attack) X(AttackStep) X(GenCaps) X(GenQuiets) X(Leaper) X(Pawn) X(Ray) X(RayStep) X(CapMove) X(QuietMove) \
-	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
+	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepTest) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
 	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(MaybeCheck) X(RookMove) X(BishopCap) X(HistTest) X(HistGain) X(HistCheck) X(HistRay) X(HistUpd) X(Extra)
 enum {
 #define X(n) C##n,
@@ -74,7 +74,7 @@ typedef struct {
 	uint64_t bb[16], occ[2]; // the same as bitboards (a1 = bit 0): by piece&15, and by side (white, black)
 	int stm;
 	State s;
-	uint16_t hist[HistMax]; int histCount;
+	uint16_t hist[HistMax]; int histCount, histIrrev; // (histIrrev: the last move was a capture or a pawn move)
 	// search
 	uint32_t timeNode; // no need to look at the clock before this many nodes
 	Move mkMove; int mkPiece; // the last move made, for maybeInCheck
@@ -221,7 +221,7 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 	if (e->s.castle) e->s.castle&=castleMask[from]&castleMask[to];
 	e->s.score+=pst(e,pc,to)-pst(e,pc,from);
 	key=keyTable[pc&15][from]^keyTable[pc&15][to];
-	toggle(e,pc,bit(from)|bit(to));
+	toggle(e,pc,bit(from)|bit(to)); e->histIrrev=t==P || cap!=Empty;
 	dirty=t==P || t==K;
 	if (cap!=Empty) {
 		COUNT(Capture,1);
@@ -452,7 +452,10 @@ static void nodeTick(Engine *e, int sp) {
 	}
 }
 static int repetition(Engine *e, uint16_t key, const Frame *up) {
-	int p=e->ply;
+	int p=e->ply-2;
+	COUNT(RepTest,1);
+	if ((e->mkPiece&7)==P || (up && up->stage!=1 && up->stage!=4)) return 0; // only where the position could be the same
+	if (p>0) up=up->up->up;
 	for (;;) {
 		p-=2; COUNT(RepStep,1);
 		if (p<=0) break;
@@ -777,6 +780,7 @@ static void setClock(Engine *e, int time, int inc) {
 // ---- setting up (fen.s, board.s) ----
 
 static void histPush(Engine *e) {
+	if (e->histIrrev) e->histCount=0;
 	if (e->histCount<HistMax) ++e->histCount;
 	memmove(e->hist+1,e->hist,(e->histCount-1)*2); e->hist[0]=e->s.key;
 }
