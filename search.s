@@ -16,7 +16,7 @@
 ; searches that move first (stage 4) and skips it later, and searching any other move clears followPv.
 ;
 ; Pruning and reductions (when not in check): reverse futility and null move pruning before the moves,
-; futility pruning of quiet moves at depth 1, and delta pruning in qsearch. PVS: moves after the first get a
+; futility pruning of quiet moves at depth 1, the history rule (searchHist), and delta pruning in qsearch. PVS: moves after the first get a
 ; null window first. The margins were tuned with SPSA in tools/csim (see the README). There are no late move
 ; reductions: with the tuned margins they gained nothing at the depths the board reaches.
 ; Horizon evasions: a node at depth 0 whose king is in check is searched one ply more, full width.
@@ -36,8 +36,20 @@ ab lastQuiet 1 ; for qsearch: 0 if the side to move is known not to be in check,
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
-const RfpMargin 36 ; reverse futility margin per ply of depth
-const FutilityMargin 187 ; depth 1: skip quiet moves when eval+this can't reach alpha
+const RfpMargin 27 ; reverse futility margin per ply of depth
+const FutilityMargin 268 ; depth 1: skip quiet moves when eval+this can't reach alpha
+; The history rule (searchHist): skip a quiet move to a square with a history below HistGood, if eval+its gain-HistMargin can't
+; reach alpha (HistPawn more for a pawn, whose structure changes too). Per ply of depth over 1, histDeep is added: with little
+; time (a soft limit below HistTime ms) it's best to skip more at higher depths, with more time (or no limit) less.
+const HistGood 77
+const HistMargin 18
+const HistPawn 42
+const HistDeepQuick 65519 ; -17
+const HistDeepSlow 40
+const HistTime 5000
+aw histDeep 1 ; set by rootSearch
+const HistInitWord 9766 ; the histories at the start of a search: 38 (two at a time)
+const HistPhase 12 ; use the middle game values from this phase on, else the end game's
 const DeltaPerRank 280 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
 
 ;
@@ -444,6 +456,8 @@ jmp searchNextFrame ; searched already
 label searchTakeNotPv
 ; Delta pruning in qsearch: if even winning the victim can't lift the eval to alpha, skip
 ; the move, and the rest too, as they come in MVV order (but not promotions, which gain more)
+skipneq r2 1
+jmp searchHist
 skipeq r2 2
 jmp searchTakeMove
 mov r2 FlagPromo
@@ -684,6 +698,36 @@ load8 r5 stopFlag
 skipeq r5 0
 jmp searchReturnZero
 load16 r4 fp
+; a quiet move (when not in check) counts in its square's history: a quarter of the way up to 255 if it beat alpha, else down by a 16th
+load8 r5 r4 17
+skipeq r5 1
+jmp searchHistDone
+load8 r5 r4 19
+skipeq r5 0
+jmp searchHistDone
+load16 r0 r6 ; the move (just popped)
+and r0 r0 119
+load8 r1 stm
+shl r1 r1 3
+or r0 r0 r1
+mov r5 histTo
+add r0 r0 r5
+load8 r1 r0
+mov r5 r4
+inc2 r5
+load16 r2 r5 ; alpha
+skipgts r3 r2
+jmp searchHistDown
+xor r2 r1 255
+shr r2 r2 2
+add r1 r1 r2
+store8 r0 r1
+jmp searchHistDone
+label searchHistDown
+shr r2 r1 4
+sub r1 r1 r2
+store8 r0 r1
+label searchHistDone
 mov r5 r4
 inc8 r5
 load16 r0 r5 ; best
@@ -728,6 +772,153 @@ store16 r0 r2
 label searchCutoffDone
 mov r0 r3
 jmp searchReturn
+; The history rule, for quiet moves when not in check: found by letting a program look for cheap facts which tell the quiet moves
+; that beat alpha from those that don't (see the README). Skip the move if its square's history (histTo) is bad and the
+; static evaluation after it wouldn't reach alpha, unless it gives check (discovered checks aren't noticed: rare, and not worth it).
+label searchHist ; r0=move, r4=frame
+load8 r1 r4 19 ; in check
+skipeq r1 0
+jmp searchTakeMove
+and r3 r0 119 ; to
+load8 r1 stm
+shl r1 r1 3
+or r1 r1 r3
+mov r5 histTo
+add r1 r1 r5
+load8 r1 r1
+skiplt r1 HistGood
+jmp searchTakeMove
+; what the move gains in the piece-square tables
+mov r5 BoardBase
+or r3 r3 r5
+shr r2 r0 8
+and r2 r2 119
+or r2 r2 r5
+load8 r5 r2 ; the piece
+and r4 r5 7 ; its type
+shl r1 r4 7
+skip5 r5
+jmp searchHistBlack
+load16 r5 zoneBaseW
+jmp searchHistTables
+label searchHistBlack
+xor r2 r2 112
+xor r3 r3 112
+load16 r5 zoneBaseB
+label searchHistTables
+add r1 r1 r5
+add r2 r2 r1
+add r3 r3 r1
+load8 r1 phase
+skiplt r1 HistPhase
+jmp searchHistMg
+load8step r1 r3 8
+load8step r5 r2 8
+jmp searchHistGain
+label searchHistMg
+load8 r1 r3
+load8 r5 r2
+label searchHistGain
+sub r3 r1 r5
+skipneq r4 4
+add r3 r3 HistPawn
+load16 r5 fp
+sub r3 r3 HistMargin
+load8 r1 r5 7 ; depth
+dec r1
+load16 r2 histDeep
+mul r1 r1 r2
+add r3 r3 r1
+inc2 r5
+load16 r2 r5 ; alpha
+add r5 r5 20
+load16 r1 r5 ; eval
+add r3 r3 r1
+skiples r3 r2
+jmp searchHistTake
+; does it give check? (r4=type)
+mov r5 FlagKindMask
+and r1 r0 r5
+skipneq r1 0
+jmp searchHistNormal
+skipeq r1 FlagDouble
+jmp searchHistTake ; castling: see
+label searchHistNormal
+mov r5 bList
+load8 r2 stm
+skipeq r2 0
+mov r5 wList
+load8 r5 r5 ; the enemy king's square
+and r3 r0 119 ; to
+mov r2 alignTable
+add r2 r2 119
+add r2 r2 r3
+sub r2 r2 r5
+load8 r2 r2
+mov r1 checkMaskTable
+add r1 r1 r4
+load8 r1 r1
+and r1 r1 r2
+skipneq r1 0
+jmp searchHistSkip
+skipneq r4 5
+jmp searchHistTake ; a knight
+skipneq r4 4
+jmp searchHistPawn
+; a slider in line with the king: is the way clear? (r3=square, r5=king, r1=step)
+mov r1 0
+and r2 r3 7
+and r4 r5 7
+skipge r2 r4
+inc r1
+skiple r2 r4
+dec r1
+and r2 r3 112
+and r4 r5 112
+skipge r2 r4
+add r1 r1 16
+skiple r2 r4
+sub r1 r1 16
+mov r2 BoardBase
+or r3 r3 r2
+or r5 r5 r2
+label searchHistRay
+add r3 r3 r1
+skipneq r3 r5
+jmp searchHistTake
+load8 r2 r3
+skip6 r2
+jmp searchHistSkip
+jmp searchHistRay
+label searchHistPawn ; it attacks the squares 15 and 17 ahead
+sub r1 r5 r3
+load8 r2 stm
+skipneq r2 0
+jmp searchHistPawnWhite
+sub r1 r3 r5
+label searchHistPawnWhite
+skipneq r1 15
+jmp searchHistTake
+skipneq r1 17
+jmp searchHistTake
+label searchHistSkip ; the score is at most alpha, and there is a legal move (as far as we know)
+load16 r4 fp
+mov r5 r4
+inc2 r5
+load16 r1 r5
+mov r5 r4
+inc8 r5
+load16 r2 r5 ; best
+skipges r2 r1
+store16 r5 r1
+load8step r1 r4 11
+skipneq r1 0
+inc r1
+store8 r4 r1
+jmp searchNext
+label searchHistTake
+load16 r4 fp
+jmp searchTakeMove
 label searchIllegal
 pop16 r1
 mov r0 r6
@@ -767,7 +958,8 @@ jmp searchQuiets
 mov r5 r4
 inc22 r5
 load16 r0 r5 ; eval
-add r0 r0 FutilityMargin
+mov r5 FutilityMargin
+add r0 r0 r5
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha

@@ -24,13 +24,13 @@ enum { B=1, R=2, Q=3, P=4, N=5, K=6, White=32, Black=24, Empty=64 };
 enum { FlagDouble=0x0008, FlagEp=0x0088, FlagCastle=0x8008, FlagPromo=0x0808 };
 enum { Inf=32000, Mate=30000, MateNear=29800, MaxPly=40, PvPlies=8, KillerPlies=16, HistMax=16, HashSide=23387 };
 enum { NodeMsMax=100 }; // more board time than any node takes (they average ~14 ms)
-enum { StackBase=0x822B }; // lineBuf's address, where the search's stack starts (build.sh --verbose shows it)
+enum { StackBase=0x82AB }; // lineBuf's address, where the search's stack starts (build.sh --verbose shows it)
 
 // the kinds of work counted for the cost model
 #define COUNTERS(X) X(Const) X(Iter) X(RootMove) X(Node) X(QNode) X(QGen) X(Eval) X(Bare) X(Quiet) X(Capture) X(HashOn) X(Special) \
 	X(Struct) X(Attack) X(AttackStep) X(GenCaps) X(GenQuiets) X(Leaper) X(Pawn) X(Ray) X(RayStep) X(CapMove) X(QuietMove) \
 	X(Pick) X(PickStep) X(KillerStep) X(Null) X(LeafRep) X(RepStep) X(Delta) X(Guard) X(Research) X(Recount) X(PvUpdate) \
-	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(MaybeCheck) X(RookMove) X(BishopCap) X(Extra)
+	X(RazorTest) X(LmpTest) X(NearTest) X(MateProbe) X(MateStep) X(CapGuard) X(SortStep) X(MaybeCheck) X(RookMove) X(BishopCap) X(HistTest) X(HistGain) X(HistCheck) X(HistRay) X(HistUpd) X(Extra)
 enum {
 #define X(n) C##n,
 	COUNTERS(X)
@@ -39,10 +39,11 @@ enum {
 
 // what can be varied: the evaluation's values and the search's constants (defaults: the assembly's)
 #define PARAMS(X) \
-	X(rfpMargin,36) X(rfpDepth,3) X(futMargin,187) X(futDepth,1) X(deltaRank,280) X(deltaMargin,0) X(standMargin,1400) \
+	X(rfpMargin,27) X(rfpDepth,3) X(futMargin,268) X(futDepth,1) X(deltaRank,280) X(deltaMargin,0) X(standMargin,1400) \
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
+	X(hist,1) X(histGood,77) X(histPawn,42) X(histMargin,18) X(histQuick,-17) X(histSlow,40) X(histTime,5000) X(histInit,38) X(histPhase,12) X(histMin,0) \
 	X(guardSee,1) X(horizonExt,1) \
-	X(timeDiv,25) X(timeInc,187) X(timeSoft,33) X(timeHard,450) X(ramLimit,1500) \
+	X(timeDiv,25) X(timeInc,187) X(timeSoft,40) X(timeHard,450) X(ramLimit,1500) \
 	/* ideas being tried, not in the assembly (off by default) */ \
 	X(lmpDepth,0) X(lmpBase,4) X(lmpMul,4) X(razorDepth,0) X(razorMargin,300) X(razorBase,0) X(razorVerify,1) \
 	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonMate,0) X(lmrDepth,99) X(lmrFrom,4) X(lmrFrom2,10) X(capRed,0) X(quietSort,0) \
@@ -80,6 +81,7 @@ typedef struct {
 	Move killers[KillerPlies][2], pv[PvPlies+1][PvPlies+1];
 	Move rootBest; int rootScore, rootDepth;
 	int verbose;
+	uint8_t histTo[2][128]; // how good quiet moves to each square have been lately
 	uint32_t cnt[CMax];
 } Engine;
 
@@ -532,6 +534,24 @@ static int mateProbe(Engine *e, int mode) {
 	return found;
 }
 
+// the history rule: is this quiet move (when not in check) to be skipped?
+static int histSkip(Engine *e, Move m, int eval, int alpha, int depth) {
+	static const uint8_t mask[8]={0,8,4,12,8,2,0,0}; const Params *p=e->p; const uint8_t *b=e->b;
+	int from=m>>8&0x77, to=m&0x77, c=e->stm, pc=b[from], t=pc&7; COUNT(HistTest,1);
+	if (e->histTo[c][to]>=p->histGood) return 0;
+	COUNT(HistGain,1);
+	int32_t d=pst(e,pc,to)-pst(e,pc,from); int g=e->s.phase>=p->histPhase?mgOf(d):egOf(d); if (c) g=-g;
+	if (eval+g+(t==P?p->histPawn:0)-p->histMargin+(depth-1)*(e->timeLimit && e->softLimit<p->histTime?p->histQuick:p->histSlow)>alpha) return 0;
+	COUNT(HistCheck,1);
+	if ((m&8) && (m&0x8888)!=FlagDouble) return 0;
+	int k=e->list[!c][0], a=align[to-k+119]&mask[t];
+	if (!a) return 1;
+	if (t==N) return 0;
+	if (t==P) { int x=c?to-k:k-to; return x!=15 && x!=17; }
+	int f=(k&7)-(to&7), q=(k>>4)-(to>>4), s=(f>0)-(f<0)+16*((q>0)-(q<0));
+	for (int z=to+s;;z+=s) { COUNT(HistRay,1); if (z==k) return 0; if (b[z]!=Empty) return 1; }
+}
+
 // a node: depth>0 full width, otherwise quiescence. sp: the VM's stack pointer on entry
 static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) {
 	const Params *p=e->p; Frame f; Move l[256], *cur, *end; int eval, best, val;
@@ -627,6 +647,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 			COUNT(LmpTest,1);
 			if (f.legal>=p->lmpBase+p->lmpMul*(depth-1) && !(near && near<=p->nearLmp)) { if (p->nearLmp) continue; break; }
 		}
+		if (p->hist && f.stage==1 && !f.incheck && e->s.phase>=p->histMin && histSkip(e,m,f.eval,alpha,depth)) { if (best<alpha) best=alpha; if (!f.legal) f.legal=1; continue; }
 		int badCap=0;
 		if (p->capRed && f.stage==0 && !f.incheck && depth>=p->capRed && (m&FlagPromo)!=FlagPromo && rankOf[e->b[(m>>8)&0x77]]>rankOf[e->b[m&0x77]]) {
 			int g=c?(m&0x77)-17:(m&0x77)+15, pw=c?White|P:Black|P; COUNT(CapGuard,1);
@@ -652,6 +673,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		--e->ply;
 		unmakeMove(e,m,&u);
 		if (e->stop) return 0;
+		if (p->hist && f.stage==1 && !f.incheck) { uint8_t *h=&e->histTo[c][m&0x77]; COUNT(HistUpd,1); if (val>alpha) *h+=(255-*h)>>2; else *h-=*h>>4; }
 		if (val<=best) continue;
 		best=val;
 		if (val>=beta) {
@@ -688,7 +710,7 @@ static void reportIteration(const Engine *e) {
 // searches with the limits in e (depthLimit, nodeLimit, timeLimit, softLimit); the move is in rootBest (0: none)
 static void rootSearch(Engine *e) {
 	Move l[256]; int n, c=e->stm, base=StackBase+2;
-	memset(e->cnt,0,sizeof e->cnt); memset(e->killers,0,sizeof e->killers);
+	memset(e->cnt,0,sizeof e->cnt); memset(e->killers,0,sizeof e->killers); memset(e->histTo,e->p->histInit,sizeof e->histTo);
 	e->pv[0][0]=0; e->stop=0; e->ply=0; e->nodes=0; e->tick=4; e->rootBest=0; e->ramMax=base; e->rootScore=0;
 	e->ramLimit=0x8000+e->p->ramLimit-200; e->rootDepth=0;
 	e->timeNode=0; COUNT(Const,1);

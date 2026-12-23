@@ -18,6 +18,7 @@ ab bookFd 1
 ab pvTable 72 ; pv.s: rows 0..PvPlies-1 of PvPlies, PvPlies-1, ... 1 moves
 aw histKeys HistMax ; history.s: keys of the game's positions, newest (the root) first
 ab histCount 1
+ab histTo 128 ; search.s: how good quiet moves to each square have been lately: white's at the 0x88 square, black's 8 further on
 ; the front end's own arrays (FrontRamSize, FrontRam2Size: consts of the front end)
 ab frontRam FrontRamSize
 ab frontRam2 FrontRam2Size

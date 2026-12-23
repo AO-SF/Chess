@@ -21,7 +21,7 @@ require core.s
 
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 21 ; see layout.s
+const RamPad 19 ; see layout.s
 const MaxPlies 128
 const OutBufSize 64
 const FrontRamSize 256 ; frontRam: the game's moves (2*MaxPlies bytes)

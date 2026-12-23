@@ -275,9 +275,10 @@ skiple r0 r1
 mov r0 r1
 skipneq r0 0
 mov r0 1
-; soft limit: a third of it. Iterations each take several times the last, so one started later would seldom
+; soft limit: two fifths of it. Iterations each take several times the last, so one started later would seldom
 ; finish: the time is better saved for later moves.
-div r1 r0 3
+div r1 r0 5
+shl r1 r1 1
 store16 softLimit r1
 ; hard limit: 4.5 times it, at most 60 s (the search's clock is 16 bit ms) and half the time left: an iteration
 ; started before the soft limit can run on to finish

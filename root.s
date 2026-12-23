@@ -65,6 +65,26 @@ inc2 r0
 dec r2
 skipeq r2 0
 jmp rootClearKillers
+; the history rule's settings for the time there is, and clear the history of the quiet moves
+mov r0 HistDeepSlow
+load16 r1 timeLimit
+skipneq r1 0
+jmp rootHistDeep
+load16 r1 softLimit
+mov r2 HistTime
+skipge r1 r2
+mov r0 HistDeepQuick
+label rootHistDeep
+store16 histDeep r0
+mov r0 histTo
+mov r1 HistInitWord
+mov r2 64
+label rootClearHist
+store16 r0 r1
+inc2 r0
+dec r2
+skipeq r2 0
+jmp rootClearHist
 ; Root moves: generate them all onto the stack, then compact the legal ones down to [rootStart,rootEnd).
 ; They stay there for the whole search, the best so far moved to the front after each iteration.
 call sideInCheck

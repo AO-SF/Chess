@@ -145,7 +145,7 @@ without it). It is the same engine (`core.s`), built with this front end instead
   and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
 - **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim),
   horizon evasions (a node at depth 0 in check is searched one ply more, full width), null move pruning, reverse
-  futility and futility pruning, iterative deepening with
+  futility and futility pruning, the history rule (skipping quiet moves which look useless, below), iterative deepening with
   the previous iteration's principal variation searched first, killer moves, MVV-LVA capture ordering, and
   repetition detection with a 16 bit hash (two rounds of multiply-xorshift of piece and square: one round
   let mirrored white and black moves cancel out, so after both sides castled, say, Re1 Re8 gave the key of the
@@ -301,3 +301,14 @@ games), +55 +/- 6 at 600+5 (9000), +68 +/- 32 through the emulator (300). What h
 The margins and the clock were then tuned again (SPSA, 1.2M games at 180+2): reverse futility 36, futility 187, delta per rank
 280 with no other margin; a budget of clock/25 + 15/8 inc, no new iteration after a third of it, hard limit 4.5 times it. +7 +/- 2
 at 180+2 (40000 games) and +6 +/- 4 at 600+5 (16000); too little to see through the emulator (+2 +/- 26, 300 games).
+
+**The history rule** (2026-12-23) skips a quiet move before making it, when not in check, if the static evaluation after it wouldn't
+reach alpha *and* its destination square hasn't been good lately, unless it gives check (`searchHist` in search.s). "Good lately" is a
+byte per side and square, moved up when a quiet move there beats alpha and down when it doesn't (128 bytes of RAM). It was found by
+searching for one: 5M quiet moves were recorded in `csim` with 37 cheap facts about each and whether it beat alpha, and rules were built
+up a fact at a time, paying for their instructions and for the good moves they lost. This one held nearly all of the gain (7 more were
+worth 0-3 Elo each). Skipping moves that give check loses, even rarely.
++18 +/- 4 at 180+2 (24000 games), +21 +/- 6 at 600+5 (12000), +26 +/- 36 through the emulator (300 games at 180+2), including the
+margins tuned with it: reverse futility 27, futility 268, no new iteration after two fifths of the budget. How much to skip at higher
+depths depends on the time: with less than 5 s a move, more than at depth 1; with more time, less (the same setting for both costs
+10-20 Elo at one of them, so check any change at both).
