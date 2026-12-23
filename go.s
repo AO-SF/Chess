@@ -233,8 +233,8 @@ load16 r2 r0
 or r1 r1 r2
 skipneq r1 0
 jmp goNoClock
-; budget=time/movestogo (default 15)+inc*3/4, at most half the time left and 60 s (15 and the soft limit's
-; quarter were tuned with board-time matches: +55 Elo at 120+1 and +58 at 600+5 over 25 and a half)
+; budget=time/movestogo (default 19)+inc*11/8, at most half the time left and 60 s. These and the limits below were
+; tuned with SPSA at 180+2 in tools/csim (see the README)
 load16 r0 goTime
 push16 r0 ; time is over 65.5 s if non-zero
 mov r0 goTime
@@ -244,7 +244,7 @@ shr r0 r0 1
 push16 r0 ; half the low word
 load16 r1 goMovesToGo
 skipneq r1 0
-mov r1 15
+mov r1 19
 mov r0 goTime
 call int32div16
 mov r0 goTime
@@ -255,7 +255,9 @@ skipeq r1 0
 mov r0 65535
 load16 r1 goInc
 shr r2 r1 2
-sub r1 r1 r2
+add r1 r1 r2
+shr r2 r2 1
+add r1 r1 r2
 add r0 r0 r1
 skipge r0 r1
 mov r0 65535 ; overflowed
@@ -272,16 +274,23 @@ skiple r2
 mov r0 r1
 skipneq r0 0
 mov r0 1
-; soft limit: a quarter of it. Iterations each take several times the last, so one started later would seldom
+; soft limit: 5/16 of it. Iterations each take several times the last, so one started later would seldom
 ; finish: the time is better saved for later moves.
 shr r1 r0 2
+shr r2 r0 4
+add r1 r1 r2
 store16 softLimit r1
-; hard limit: 1.5 times it, at most half the time left: an iteration started before the soft limit can run on
-; to finish (+29 Elo at 120+1 and +22 at 600+5 over stopping at the budget; 2 times did no better)
-shr r1 r0 1
-add r1 r0 r1
-skiplt r1 r0
-mov r0 r1 ; (unless it overflowed)
+; hard limit: 3.25 times it, at most 60 s (the search's clock is 16 bit ms) and half the time left: an iteration
+; started before the soft limit can run on to finish
+mov r1 60000
+mov r2 18461 ; 60000/3.25
+skiplt r0 r2
+jmp goHardLimit
+mul r1 r0 3
+shr r2 r0 2
+add r1 r1 r2
+label goHardLimit
+mov r0 r1
 load16 r1 goHalf
 skiple r0 r1
 mov r0 r1

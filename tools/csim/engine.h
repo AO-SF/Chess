@@ -39,14 +39,13 @@ enum {
 
 // what can be varied: the evaluation's values and the search's constants (defaults: the assembly's)
 #define PARAMS(X) \
-	X(rfpMargin,150) X(rfpDepth,3) X(futMargin,250) X(futDepth,1) X(deltaRank,100) X(deltaMargin,50) X(standMargin,1000) \
+	X(rfpMargin,30) X(rfpDepth,3) X(futMargin,167) X(futDepth,1) X(deltaRank,187) X(deltaMargin,64) X(standMargin,1000) \
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
-	X(lmrDepth,3) X(lmrFrom,4) X(lmrFrom2,10) \
-	X(guardSee,1) X(horizonMate,1) \
-	X(timeDiv,15) X(timeInc,75) X(timeSoft,25) X(timeHard,150) X(ramLimit,1500) \
+	X(guardSee,1) X(horizonExt,1) \
+	X(timeDiv,19) X(timeInc,137) X(timeSoft,31) X(timeHard,325) X(ramLimit,1500) \
 	/* ideas being tried, not in the assembly (off by default) */ \
 	X(lmpDepth,0) X(lmpBase,4) X(lmpMul,4) X(razorDepth,0) X(razorMargin,300) X(razorBase,0) X(razorVerify,1) \
-	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonExt,0) X(capRed,0) X(quietSort,0) \
+	X(nearLmr,0) X(nearLmp,0) X(mateProbe,0) X(chkExt,0) X(horizonMate,0) X(lmrDepth,99) X(lmrFrom,4) X(lmrFrom2,10) X(capRed,0) X(quietSort,0) \
 	X(singleReply,0) X(dropMargin,0) X(dropTime,200) X(aspire,0)
 typedef struct {
 #define X(n,d) int n;
@@ -563,7 +562,7 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		if (f.pv) { f.stage=4; l[0]=f.pv; cur=l; end=l+1; }
 		else { cur=l; end=genCaps(e,l); }
 	}
-	int c=e->stm, frame=sp+26;
+	int c=e->stm, frame=sp+26, call=p->lmrDepth<99 || p->capRed?24:22; // (a reduction is kept on the stack)
 	for (;;) {
 		if (cur>=end) { // searchStageEnd
 			if (f.stage==4) { f.stage=0; cur=l; end=genCaps(e,l); continue; }
@@ -624,8 +623,8 @@ static int search(Engine *e, int alpha, int beta, int depth, int sp, Frame *up) 
 		if (badCap && f.legal>1) red=1;
 		int full=f.stage==2 || f.legal<=1;
 		++e->ply;
-		val=-search(e,full?-beta:-alpha-1,-alpha,depth-1-red,listEnd+24,&f);
-		if (val>alpha && (red || (!full && val<beta))) { COUNT(Research,1); val=-search(e,-beta,-alpha,depth-1,listEnd+24,&f); }
+		val=-search(e,full?-beta:-alpha-1,-alpha,depth-1-red,listEnd+call,&f);
+		if (val>alpha && (red || (!full && val<beta))) { COUNT(Research,1); val=-search(e,-beta,-alpha,depth-1,listEnd+call,&f); }
 		--e->ply;
 		unmakeMove(e,m,&u);
 		if (e->stop) return 0;
@@ -716,7 +715,7 @@ static void setClock(Engine *e, int time, int inc) {
 	if (b>60000) b=60000;
 	if (b==0) b=1;
 	soft=b*p->timeSoft/100; hard=b*p->timeHard/100;
-	if (hard>65535) hard=b;
+	if (hard>60000) hard=60000;
 	if (hard>half) hard=half;
 	e->softLimit=soft; e->timeLimit=hard?hard:1; e->depthLimit=40; e->nodeLimit=0;
 }

@@ -177,6 +177,9 @@ cmp r2 r1 r2
 mov r3 0
 skipneq r2
 mov r3 1
+load8 r2 rootDepth
+skipgt r2 1
+mov r3 0 ; no previous iteration: row 0 still holds an earlier search's moves, after its first entry
 store8 followPv r3
 push16 r4
 call stateSave

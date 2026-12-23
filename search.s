@@ -16,8 +16,10 @@
 ; searches that move first (stage 4) and skips it later, and searching any other move clears followPv.
 ;
 ; Pruning and reductions (when not in check): reverse futility and null move pruning before the moves,
-; futility pruning of quiet moves at depth 1, late move reductions, and delta pruning in qsearch. PVS:
-; moves after the first get a null window first.
+; futility pruning of quiet moves at depth 1, and delta pruning in qsearch. PVS: moves after the first get a
+; null window first. The margins were tuned with SPSA in tools/csim (see the README). There are no late move
+; reductions: with the tuned margins they gained nothing at the depths the board reaches.
+; Horizon evasions: a node at depth 0 whose king is in check is searched one ply more, full width.
 
 const Inf 32000
 const NegInf 33536 ; -32000
@@ -34,36 +36,16 @@ ab tickCount 1
 aw ramMax 1 ; highest stack pointer seen in the search
 aw ramLimit 1 ; 0x8000+RamLimit-RamListMax
 const NullMinPhase 3 ; no null move with less material than this (phase weights), where zugzwang is likely
-const RfpMargin 150 ; reverse futility margin per ply of depth
-const FutilityMargin 250 ; depth 1: skip quiet moves when eval+this can't reach alpha
-const DeltaPerRank 100 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
-const DeltaMargin 50
+const RfpMargin 30 ; reverse futility margin per ply of depth
+const FutilityMargin 167 ; depth 1: skip quiet moves when eval+this can't reach alpha
+const DeltaPerRank 187 ; qsearch: a victim's rough value per pieceRankTable rank (P 1, N/B 3, R 5, Q 9)
+const DeltaMargin 64
 
 ; qsearch(r0=alpha, r1=beta) - returns r0=score: captures only, with the static evaluation as a lower bound
 ; ("stand pat"). It builds the same frame as search, with stage 2 (captures only), then shares search's move
-; loop. At the horizon (the first qsearch ply, below a full-width node) it tests for check, and in check
-; with no legal move returns mate, so that a mate in 1 at the horizon is seen (standing pat misses it).
-; Otherwise it stands pat even in check, as before. Deeper qsearch nodes don't test, and searching the
-; evasions full width instead cost far more than it found (-84 +/- 40 Elo at 120+1, with the test at every node).
+; loop. It stands pat even in check: checks at the horizon don't get here (see searchHorizon), and deeper
+; qsearch nodes don't test for one.
 label qsearch
-load16 r4 fp
-skipneq r4 0
-jmp qsearchHorizon ; a root move's child
-mov r5 r4
-inc16 r5
-load16 r5 r5 ; the parent's stage
-skipneq r5 2
-jmp qsearchNotInCheck ; the parent is a qsearch node
-label qsearchHorizon
-push16 r0
-push16 r1
-call sideInCheck
-mov r3 r0
-pop16 r1
-pop16 r0
-skipeq r3 0
-jmp qsearchInCheck
-label qsearchNotInCheck
 call nodeTick
 push16 r0
 call evaluate
@@ -121,72 +103,9 @@ jmp searchNext
 label qsearchStandPat
 mov r0 r2
 ret
-label qsearchInCheck
-load16 r3 ramLimit
-skiplt r6 r3
-jmp qsearchNotInCheck ; (no room for the move list: don't test)
-push16 r0
-push16 r1
-call hasLegalMove
-mov r3 r0
-pop16 r1
-pop16 r0
-skipeq r3 0
-jmp qsearchNotInCheck ; not mate: stand pat as usual
-load8 r0 ply
-mov r1 NegMate
-add r0 r1 r0 ; mated: -Mate+ply
-ret
-
-; hasLegalMove() - returns r0=1 if the side to move (in check: no castling) has a legal move, else 0. Generates
-; the moves above the stack and tries them until one is legal. There is no spare RAM for variables of its own, so it
-; borrows three that are unused at this point: pickBest's pbCur and pbEnd hold the cursor and the list's end, and
-; genRet (only needed while moves are being generated) holds the list's start. Clobbers r0-r5.
-label hasLegalMove
-mov r0 1
-store8 inCheck r0
-store16 pbCur r6 ; the list's start
-call genCaps
-call genQuiets
-store16 pbEnd r6
-load16 r0 pbCur
-store16 genRet r0
-label hasLegalMoveLoop
-load16 r2 pbCur
-load16 r1 pbEnd
-skiplt r2 r1
-jmp hasLegalMoveNone
-load16 r4 r2
-inc2 r2
-store16 pbCur r2
-push16 r4 ; move (its slot then takes the result)
-call stateSave
-mov r0 r4
-call makeMove
-push16 r0 ; undo
-call moverInCheck
-mov r3 r0 ; 1: illegal
-pop16 r1 ; undo
-mov r2 r6
-dec16 r2 ; the move's slot, under the 7 saved words
-load16 r0 r2
-store16 r2 r3
-call unmakeMove
-call stateRestore
-pop16 r3 ; illegal?
-skipeq r3 0
-jmp hasLegalMoveLoop
-mov r0 1
-jmp hasLegalMoveDone
-label hasLegalMoveNone
-mov r0 0
-label hasLegalMoveDone
-load16 r6 genRet
-ret
-
 ; search(r0=alpha, r1=beta, r2=depth) - returns r0=score (fail soft)
 ;
-; Depth 0 goes to qsearch. Otherwise: push the frame, return 0 for a repetition (no check extension: it
+; Depth 0 goes to qsearch, unless in check (searchHorizon). Otherwise: push the frame, return 0 for a repetition (no check extension: it
 ; cost more than it found at the board's depths), then loop over the moves in stages (captures best first, then quiet moves). For each move: make it, skip it
 ; if it left our king attacked, search the child with the window negated, take it back, and update
 ; best/alpha, returning at once on a beta cutoff. With no legal moves it's mate (-Mate+ply) or stalemate (0).
@@ -195,13 +114,12 @@ push16 r0
 load8 r0 ply
 call pvClear
 pop16 r0
-cmps r3 r2 0
-skipgt r3
-jmp searchLeaf
 load16 r3 ramLimit
-cmp r3 r6 r3
-skiplt r3
+skiplt r6 r3
 jmp searchLeaf ; out of RAM for more full-width plies
+skipgts r2 0
+jmp searchHorizon
+label searchNode ; (r2=0: in check at the horizon, so depth 1 with the check test already done)
 call nodeTick
 mov r5 fp
 load16 r4 r5
@@ -210,7 +128,10 @@ store16 r5 r3
 push16 r4 ; old fp
 push16 r0 ; alpha
 push16 r1 ; beta
-push16 r2 ; depth
+mov r3 r2
+skipneq r2 0
+mov r3 1
+push16 r3 ; depth
 mov r3 NegInf
 push16 r3 ; best
 mov r3 0
@@ -218,7 +139,11 @@ push16 r3 ; legal
 push16 r3 ; cursor
 push16 r3 ; end
 push16 r3 ; stage
+mov r0 1
+skipneq r2 0
+jmp searchCheckKnown
 call sideInCheck
+label searchCheckKnown
 push16 r0 ; in check
 load16 r1 hashKey
 push16 r1 ; hash key
@@ -530,32 +455,8 @@ inc10 r5
 load16 r0 r5
 inc r0
 store16 r5 r0
-; Child search, with late move reductions and PVS. R (pushed while the child is searched): quiet moves from
-; the 4th legal move on at depth>=3, not in check, are searched 1 ply shallower (2 from the 10th). Every move
-; after the first gets a null window (-alpha-1,-alpha), except in qsearch. A null window or reduced search
-; that beats alpha is searched again, at full depth with the full window.
-mov r3 0
-mov r5 r4
-inc16 r5
-load16 r1 r5 ; stage
-skipeq r1 1
-jmp searchNoReduce
-inc2 r5
-load16 r1 r5 ; in check
-skipeq r1 0
-jmp searchNoReduce
-mov r5 r4
-inc6 r5
-load16 r1 r5 ; depth
-skipges r1 3
-jmp searchNoReduce
-skipge r0 4 ; legal
-jmp searchNoReduce
-mov r3 1
-skiplt r0 10
-mov r3 2
-label searchNoReduce
-push16 r3 ; R
+; Child search, with PVS: every move after the first gets a null window (-alpha-1,-alpha), except in qsearch,
+; and is searched again with the full window if it beats alpha.
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
@@ -564,7 +465,6 @@ load16 r0 r5 ; beta
 inc2 r5
 load16 r2 r5 ; depth
 dec r2
-sub r2 r2 r3
 call searchIsPvsMove
 skipeq r3 0
 jmp searchWindowFull
@@ -582,11 +482,6 @@ inc2 r5
 load16 r1 r5 ; alpha
 skipgts r0 r1
 jmp searchChildDone ; score<=alpha
-mov r5 r6
-dec2 r5
-load16 r3 r5 ; R
-skipeq r3 0
-jmp searchResearch
 call searchIsPvsMove
 skipeq r3 0
 jmp searchChildDone ; it was a full window
@@ -595,7 +490,6 @@ inc4 r5
 load16 r1 r5 ; beta
 skiplts r0 r1
 jmp searchChildDone ; fails high anyway
-label searchResearch
 mov r5 r4
 inc2 r5
 load16 r1 r5 ; alpha
@@ -609,7 +503,6 @@ sub r0 r3 r0
 sub r1 r3 r1
 call searchChild
 label searchChildDone
-dec2 r6 ; drop R
 push16 r0
 ; take back: [move] [state (7 words)] [undo] [child score]
 mov r0 r6
@@ -783,6 +676,34 @@ load16 r3 r4
 store16 r5 r3
 mov r6 r4
 ret
+
+; Depth 0: after a full-width node's move that gives check, search the evasions full width, one ply more (+54 +/- 3
+; Elo at 180+2, +43 +/- 5 at 600+5). That also finds the mates which standing pat misses. The extended node's own
+; children can be extended once more; after that (ply over rootDepth+1) they stand pat.
+label searchHorizon
+load16 r4 fp
+skipneq r4 0
+jmp searchHorizonTest ; a root move's child
+inc16 r4
+load16 r4 r4 ; the parent's stage
+skipneq r4 2
+jmp searchLeaf ; the parent is a qsearch node
+label searchHorizonTest
+load8 r3 rootDepth
+inc r3
+load8 r4 ply
+skiple r4 r3
+jmp searchLeaf
+push16 r0
+push16 r1
+call sideInCheck
+mov r2 r0
+pop16 r1
+pop16 r0
+skipneq r2 0
+jmp searchLeaf
+mov r2 0
+jmp searchNode
 
 ; A leaf goes to qsearch, which doesn't look for repetitions, so check here for one after a quiet move from a
 ; full-width node (captures and moves from qsearch can't repeat a position, and qsearch nodes don't keep the

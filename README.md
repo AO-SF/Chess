@@ -140,8 +140,9 @@ without it). It is the same engine (`core.s`), built with this front end instead
   are supported but off (no weight), as they didn't pay for their cost. The score is computed from
   per-rank pawn bitmasks (a byte per rank and side, kept by `makeMove`) only after moves that change them,
   and saved with the rest of the state. Its terms are enabled by giving them weights in `evalweights.json`.
-- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim; at its first ply, a check test, returning mate when in check with no legal move),
-  null move pruning, reverse futility and futility pruning, late move reductions, iterative deepening with
+- **Search:** fail-soft alpha-beta with PVS, quiescence (captures, with delta pruning, and skipping captures by a piece worth more than a pawn-guarded victim),
+  horizon evasions (a node at depth 0 in check is searched one ply more, full width), null move pruning, reverse
+  futility and futility pruning, iterative deepening with
   the previous iteration's principal variation searched first, killer moves, MVV-LVA capture ordering, and
   repetition detection with a 16 bit hash (two rounds of multiply-xorshift of piece and square: one round
   let mirrored white and black moves cancel out, so after both sides castled, say, Re1 Re8 gave the key of the
@@ -187,6 +188,24 @@ the two king terms (11% dearer) +21 +/- 19, so that set is the default. A bishop
 Kept almost free (bishop counts in the castle byte's spare bits, updated only on captures and promotions, 1% more
 instructions per node), it was again no measurable gain: +10 and -7 +/- 11 in two runs of 4000 games at 120+1,
 -11 +/- 22 at 600+5 (1000 games).
+
+**The search was retuned on 2026-12-23** with `tools/csim` (below): +107 +/- 3 Elo at 180+2 (40000 games) and +99 +/- 5
+at 600+5 (20000) over the version before, and +99 +/- 40 through the emulator at 180+2 (300 games). It's self-play, so
+expect less against others. In order:
+- Horizon evasions: +54 +/- 3 at 180+2, +43 +/- 5 at 600+5. Up to 2 or 4 plies further on gave the same.
+- SPSA tuning of the margins and the clock's fractions together (1.8M games at 180+2): +56 +/- 3 and +40 +/- 5 on top.
+  Reverse futility margin 150 -> 30, futility 250 -> 167, delta per rank 100 -> 187, delta margin 50 -> 64; budget
+  clock/15 + 3/4 inc -> clock/19 + 11/8 inc, no new iteration after 1/4 -> 5/16 of it, hard limit 1.5 -> 3.25 times it.
+  A second run, with the depths too, gained nothing overall (+3 +/- 2, -3 +/- 2.5).
+- The hard limit is capped at 60 s, instead of falling back to the budget when it overflowed: +24 +/- 4 at 600+5.
+- Taken out, as they gained nothing any more: late move reductions and the mate test at the horizon (together
+  -0.2 +/- 0.6 and -1.5 +/- 1.9 without them).
+- Still needed: the guarded capture rule (-20 at both without it) and null move (-5 and -9).
+- No gain: null move R=3 at every depth or from depth 1, reverse futility to depth 5, futility at depth 2, sorting quiet
+  moves, razoring, playing a single legal move at once, more king zones in the piece-square tables (+6 at best).
+- Losses: late move pruning (-38 at best), looking for mating checks at the horizon (-7 and -30).
+
+The rest of this section is the history before that, from much smaller matches.
 
 Time management was tuned the same way (board time, 1000 games a match): a budget per move of the clock/15 plus
 3/4 of the increment (it was /25), and no new iteration once a quarter of it has gone (it was half), is +55 +/- 16
