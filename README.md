@@ -10,7 +10,7 @@ play it, and `chessplay`, a full screen interface for playing it on the board's 
 `bench.s` into `./bench` (a VM timing benchmark),
 using the assembler and library of an ArduinoOS checkout (`AOS`, default `/home/dan/Documents/Programming/ArduinoOS`,
 after `make pc` there). ArduinoOS's local-only `chesslocal` package runs this script and installs them as
-`/usr/games/chess` and `/usr/games/chessbench`.
+`/usr/local/chess` and `/usr/local/chessbench` (and `/usr/games/chessplay`).
 
 The engine itself is `core.s` and the files it lists, shared by the front ends: `chess.s` (UCI, with
 `go.s`, `ucireport.s`, `perft.s` and `boardprint.s`) and `play.s` (the curses interface). The search reports
@@ -312,3 +312,15 @@ worth 0-3 Elo each). Skipping moves that give check loses, even rarely.
 margins tuned with it: reverse futility 27, futility 268, no new iteration after two fifths of the budget. How much to skip at higher
 depths depends on the time: with less than 5 s a move, more than at depth 1; with more time, less (the same setting for both costs
 10-20 Elo at one of them, so check any change at both).
+
+**Eight table sets** (2026-12-23): which piece-square tables a side uses now depends on its own king's zone and on whether the enemy
+had a queen when the search started, as well as on the enemy king's zone (zone.s). All 32 combinations were trained on 11M positions of
+the engine's own games, and the most alike merged down to 8 sets (8 did as well as 32). Moves cost nothing extra; the pieces are counted
+again when a king changes zone. +13 +/- 4 at 180+2 (24000 games), +17 +/- 6 at 600+5 (12000), +23 +/- 37 through the emulator (300).
+Against other engines: at 180+2 -2 +/- 8 (Stockfish, 20 nodes) and +13 +/- 9 (robocide, 2000 nodes), at 600+5 +16 +/- 13 (40 nodes)
+and +22 +/- 14 (4000). `chessplay` keeps the four sets it had (`tools/evalweights-play.json`), as a second copy would not fit in flash.
+`tools/csim/fit.c` can't fit files with a `setmap` yet.
+
+Tried and not worth it: pattern tables (n-tuples: the pieces on a few neighbouring squares index a table of learned values). Free they
+are +115 at 180+2 with huge tables, and +57 with one of 1331 entries shared by the whole board, but every move changes several patterns,
+seen from both sides: with the lookups' estimated cost (2.3 ms a move) that is +6 +/- 8, and the other forms were no better.

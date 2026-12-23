@@ -25,9 +25,10 @@ requireend go.s
 requireend ucireport.s
 requireend perft.s
 requireend boardprint.s
+requireend tables.s ; (play.s has its own)
 requireend layout.s ; last: see the RAM layout in core.s
 
-const RamPad 5 ; see layout.s
+const RamPad 3 ; see layout.s
 const FrontRamSize 0
 const FrontRam2Size 0
 const LineBufSize 197

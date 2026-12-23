@@ -216,7 +216,7 @@ aw hashKey 1
 aw structMg 1 ; the pawn and king structure's score (struct.s), included in scoreMg/scoreEg
 aw structEg 1
 ab structDirty 1 ; set by pieceOn/pieceOff when a pawn or king comes or goes
-aw evalBase 1 ; evalTable-128-BoardBase (so that square pointers can be added), set at startup: the base for zoneSetW/zoneSetB (no label arithmetic)
+aw evalBase 1 ; evalTable-128-BoardBase (so that square pointers can be added), set at startup: the base for zoneSets (no label arithmetic)
 ab hashOff 1 ; set while searching from qsearch nodes, whose children's keys are never used (see search.s)
 const HashSide 23387 ; toggled when the side to move changes
 
@@ -534,7 +534,7 @@ call structUpdate
 jmp zoneKingMoved
 label makeMoveStructKing
 call structKingMoved
-jmp zoneKingMoved ; and the enemy pieces may use other tables now
+jmp zoneKingMoved ; and the pieces may use other tables now
 ; a capture: take the captured piece (r4, on the to square r1) out of the score, phase and its list, and
 ; record its list index in the undo information
 label makeMoveCapture
@@ -764,13 +764,21 @@ store8 r1 r0
 skip6 r0
 jmp unmakePlainCapture
 ret
-label unmakePlainKing
+label unmakePlainKing ; (its zone: see zoneKingMoved)
+and r0 r1 119
+and r2 r2 119
 skip5 r3
 jmp unmakePlainKingBlack
-call zoneSetB
-jmp unmakePlainCaptured
+xor r0 r0 112
+xor r2 r2 112
 label unmakePlainKingBlack
-call zoneSetW
+mov r5 kingZoneTable
+add r0 r0 r5
+add r2 r2 r5
+load8 r0 r0
+load8 r2 r2
+skipeq r0 r2
+call zoneSets
 jmp unmakePlainCaptured
 label unmakePlainCapture
 and r5 r0 7
@@ -782,16 +790,11 @@ mov r1 r2
 jmp listRestore
 
 label unmakeMoveZone
-push16 r1
-load8 r0 mkPiece
-skip5 r0
-jmp unmakeMoveZoneBlack
-call zoneSetB
-pop16 r1
-ret
-label unmakeMoveZoneBlack
-call zoneSetW
-pop16 r1
+push16 r2
+push16 r3
+call zoneSets
+pop16 r3
+pop16 r2
 ret
 label unmakeMoveEp
 mov r0 r1

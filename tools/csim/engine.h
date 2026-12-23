@@ -41,7 +41,7 @@ enum {
 #define PARAMS(X) \
 	X(rfpMargin,27) X(rfpDepth,3) X(futMargin,268) X(futDepth,1) X(deltaRank,280) X(deltaMargin,0) X(standMargin,1400) \
 	X(nullPhase,3) X(nullDepth,2) X(nullR,2) X(nullDeep,4) \
-	X(hist,1) X(histGood,77) X(histPawn,42) X(histMargin,18) X(histQuick,-17) X(histSlow,40) X(histTime,5000) X(histInit,38) X(histPhase,12) X(histMin,0) \
+	X(hist,1) X(histGood,77) X(histPawn,42) X(histMargin,18) X(histQuick,-17) X(histSlow,40) X(histTime,5000) X(histInit,38) X(histPhase,12) X(histMin,0) X(setCost,100) X(queenRoot,1) \
 	X(guardSee,1) X(horizonExt,1) \
 	X(timeDiv,25) X(timeInc,187) X(timeSoft,40) X(timeHard,450) X(ramLimit,1500) \
 	/* ideas being tried, not in the assembly (off by default) */ \
@@ -54,8 +54,10 @@ typedef struct {
 	PARAMS(X)
 #undef X
 	int sets, tempo;
-	int32_t pst[16][16][128]; // [table set*2+mirrored][piece&15][square], packed mg<<16+eg, black's negated
-	uint8_t zone[128];        // by the enemy king's square, seen from the attacker: set*2+mirrored
+	int32_t pst[32][16][128]; // [table set*2+mirrored][piece&15][square], packed mg<<16+eg, black's negated
+	uint8_t zone[128];        // by the enemy king's square, seen from the attacker: zone*2+mirrored
+	uint8_t setMap[32];       // the set of tables by enemy king's zone*8+own king's zone*2+(the enemy has a queen)
+	int mapped;               // setMap is used (else the set is the enemy king's zone)
 	int phase[16], kingopen, shield, passed[8], doubled, isolated, connected, bishoppair, rookopen, rooksemi, trial; // (packed; passed by rank, 1-6)
 } Params;
 
@@ -80,7 +82,7 @@ typedef struct {
 	uint32_t nodes, nodeLimit; int timeLimit, softLimit;
 	Move killers[KillerPlies][2], pv[PvPlies+1][PvPlies+1];
 	Move rootBest; int rootScore, rootDepth;
-	int verbose;
+	int verbose; uint8_t rootQueen[2]; // each side has a queen in the position set up
 	uint8_t histTo[2][128]; // how good quiet moves to each square have been lately
 	uint32_t cnt[CMax];
 } Engine;
@@ -187,13 +189,17 @@ static void structUpdate(Engine *e) {
 }
 INLINE void toggle(Engine *e, int pc, uint64_t b) { e->bb[pc&15]^=b; e->occ[side(pc)]^=b; }
 
-// the king of side c has moved: the other side's pieces may use other tables now
-static void zoneKingMoved(Engine *e, int c) {
-	const Params *p=e->p; int old, z, k=e->list[c][0];
-	if (c) { old=e->s.zw; z=p->zone[k]; e->s.zw=z; } else { old=e->s.zb; z=p->zone[k^0x70]; e->s.zb=z; }
+// the tables for the pieces of side c, by the kings' zones and whether the enemy has a queen
+static int setFind(const Engine *e, int c) {
+	const Params *p=e->p; int z[2]={p->zone[e->list[1][0]],p->zone[e->list[0][0]^0x70]};
+	return p->mapped?p->setMap[(z[c]>>1)*8+(z[!c]>>1)*2+(p->queenRoot?e->rootQueen[!c]:e->bb[Q|(c?0:8)]!=0)]*2+(z[c]&1):z[c];
+}
+// a king has moved, or a queen has come or gone: the pieces may use other tables now
+static void setsChanged(Engine *e, int c) {
+	const Params *p=e->p; int old=c?e->s.zb:e->s.zw, z=setFind(e,c), n=e->count[c]; int32_t d=0;
 	if (z==old) return;
-	int o=!c, n=e->count[o]; int32_t d=0;
-	for (int i=0;i<n;++i) { int s=e->list[o][i], pc=e->b[s]&15; d+=p->pst[z][pc][s]-p->pst[old][pc][s]; }
+	if (c) e->s.zb=z; else e->s.zw=z;
+	for (int i=0;i<n;++i) { int s=e->list[c][i], pc=e->b[s]&15; d+=p->pst[z][pc][s]-p->pst[old][pc][s]; }
 	e->s.score+=d; COUNT(Recount,n);
 }
 
@@ -254,7 +260,8 @@ static void makeMove(Engine *e, Move m, Undo *u) {
 		COUNT(Extra,dirty*p->xStruct+(t==R)*p->xRook+(cap!=Empty)*p->xCap); if (!dirty) structUpdate(e);
 		COUNT(RookMove,(t==R)+((cap&7)==R)+(t==K && (m&8))); COUNT(BishopCap,(cap&7)==B);
 	}
-	if (dirty) { COUNT(Struct,1); structUpdate(e); if (t==K) zoneKingMoved(e,c); }
+	if (dirty) { COUNT(Struct,1); structUpdate(e); if (t==K && !p->mapped) setsChanged(e,!c); }
+	if (p->mapped && (t==K || (!p->queenRoot && ((cap&7)==Q || ((m&8) && (e->b[to]&7)==Q && t==P))))) { COUNT(Extra,p->setCost); setsChanged(e,0); setsChanged(e,1); }
 }
 static void unmakeMove(Engine *e, Move m, const Undo *u) {
 	int from=(m>>8)&0x77, to=m&0x77, pc=e->b[to], c;
@@ -712,6 +719,7 @@ static void rootSearch(Engine *e) {
 	Move l[256]; int n, c=e->stm, base=StackBase+2;
 	memset(e->cnt,0,sizeof e->cnt); memset(e->killers,0,sizeof e->killers); memset(e->histTo,e->p->histInit,sizeof e->histTo);
 	e->pv[0][0]=0; e->stop=0; e->ply=0; e->nodes=0; e->tick=4; e->rootBest=0; e->ramMax=base; e->rootScore=0;
+	if (e->p->mapped && e->p->queenRoot) { e->rootQueen[0]=e->bb[Q]!=0; e->rootQueen[1]=e->bb[Q+8]!=0; setsChanged(e,0); setsChanged(e,1); }
 	e->ramLimit=0x8000+e->p->ramLimit-200; e->rootDepth=0;
 	e->timeNode=0; COUNT(Const,1);
 	n=legalMoves(e,l);
@@ -790,10 +798,10 @@ static void setFen(Engine *e, const Params *p, const char *fen) {
 	while (*q==' ') ++q;
 	if (*q>='a' && *q<='h') e->s.ep=(q[0]-'a')+16*(q[1]-'1');
 	e->s.key=e->stm?HashSide:0;
-	e->s.zw=p->zone[e->list[1][0]]; e->s.zb=p->zone[e->list[0][0]^0x70];
+	for (int s=0;s<128;++s) if (e->b[s]&48) toggle(e,e->b[s],bit(s)); // (setFind looks for queens)
+	e->rootQueen[0]=e->bb[Q]!=0; e->rootQueen[1]=e->bb[Q+8]!=0; e->s.zw=setFind(e,0); e->s.zb=setFind(e,1);
 	for (int s=0;s<128;++s) if (e->b[s]&48) {
 		int pc=e->b[s]; e->s.score+=pst(e,pc,s); e->s.phase+=p->phase[pc&15]; e->s.key^=keyTable[pc&15][s];
-		toggle(e,pc,bit(s));
 	}
 	e->s.strct=structScore(e); e->s.score+=e->s.strct;
 	histPush(e);
@@ -819,9 +827,11 @@ static int paramSet(Params *p, const char *name, int v) {
 static void evalLoad(Params *p, const char *path) {
 	FILE *f=fopen(path,"r"); char w[32]; int a, b;
 	if (!f) { fprintf(stderr,"can't open %s\n",path); exit(1); }
+	p->mapped=0;
 	while (fscanf(f,"%31s",w)==1) {
 		if (!strcmp(w,"tempo")) { if (fscanf(f,"%d",&p->tempo)!=1) break; }
 		else if (!strcmp(w,"zones")) { for (int i=0;i<64;++i) { if (fscanf(f,"%d %d",&a,&b)!=2) break; p->zone[i/8*16+i%8]=a*2+b; } }
+		else if (!strcmp(w,"setmap")) { p->mapped=1; for (int i=0;i<32;++i) { if (fscanf(f,"%d",&a)!=1) break; p->setMap[i]=a; } }
 		else if (!strcmp(w,"set")) { // set number, then for types 1-6: 64 mg eg pairs, a1..h8
 			int n; if (fscanf(f,"%d",&n)!=1) break;
 			for (int t=1;t<=6;++t) for (int i=0;i<64;++i) {

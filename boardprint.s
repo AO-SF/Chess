@@ -13,6 +13,9 @@ db boardStructStr ' struct ',0
 
 ; boardPrint() - prints the board and state (debugging)
 label boardPrint
+; (the tables for the queens there are now, as a search would choose)
+call zoneQueens
+call zonesChanged
 mov r4 BoardBase
 add r4 r4 112 ; a8
 label boardPrintLoop

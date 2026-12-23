@@ -85,6 +85,9 @@ inc2 r0
 dec r2
 skipeq r2 0
 jmp rootClearHist
+; the tables for whether each side has a queen now
+call zoneQueens
+call zonesChanged
 ; Root moves: generate them all onto the stack, then compact the legal ones down to [rootStart,rootEnd).
 ; They stay there for the whole search, the best so far moved to the front after each iteration.
 call sideInCheck

@@ -11,6 +11,7 @@ while i < len(w):
 		if any(x != '0' for x in w[i + 1:i + 128:2]): sys.exit('mirrored king zones are not supported')
 		o['zones'] = [int(x) for x in w[i:i + 128:2]]
 		i += 128
+	elif n == 'setmap': o['setmap'] = [int(x) for x in w[i:i + 32]]; i += 32
 	elif n == 'set':
 		i += 1; o.setdefault('sets', []).append({'mg': {}, 'eg': {}})
 		for t in 'BRQPNK':

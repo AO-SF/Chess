@@ -11,7 +11,7 @@ Connections:
 
 What it does:
   - logs in (tcp), waits for the shell prompt, then types the engine's command (--command, default
-    /usr/games/chess; /media/chess for --kernel)
+    chess, found on PATH; /media/chess for --kernel)
   - drops shell prompts, echoed input and kernel log lines from the engine's output
   - rewrites 'position startpos moves ...' as 'position fen ... moves ...' with only the last few moves (the
     board's terminal buffers only 128 bytes of input), using python-chess
@@ -196,11 +196,11 @@ def main():
 	shell = True
 	if ARGS.serial:
 		conn = SerialConn(ARGS.serial, ARGS.baud)
-		command = ARGS.command or '/usr/games/chess'
+		command = ARGS.command or 'chess'
 	elif ARGS.tcp:
 		host, _, port = ARGS.tcp.partition(':')
 		conn = TcpConn(host, int(port or 2323))
-		command = ARGS.command or '/usr/games/chess'
+		command = ARGS.command or 'chess'
 	elif ARGS.kernel:
 		import tempfile, shutil
 		work = tempfile.mkdtemp(prefix='chessbridge')

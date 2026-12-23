@@ -18,7 +18,8 @@ T, base = data['evalTable'], [s16(x) for x in data['evalBaseTable']]
 print('tempo', consts['EvalTempo'])
 sq = [r * 16 + f for r in range(8) for f in range(8)]
 z = data.get('kingZoneTable', [0] * 128)
-print('zones', ' '.join('%d 0' % (z[s] // 3) for s in sq))
+print('zones', ' '.join('%d 0' % (z[s]) for s in sq))
+print('setmap', ' '.join(str(s // 3) for s in data['setMapTable']))
 for n in range(len(T) // 768):
 	print('set', n)
 	for t in range(1, 7):

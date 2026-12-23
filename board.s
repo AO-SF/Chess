@@ -106,8 +106,8 @@ mov r1 0
 skipeq r0 0
 mov r1 HashSide
 store16 hashKey r1
-call zoneSetW
-call zoneSetB
+call zoneQueens
+call zoneSets
 mov r1 BoardBase
 label boardSetupScoreLoop
 load8 r2 r1
