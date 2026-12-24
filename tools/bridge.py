@@ -13,8 +13,9 @@ What it does:
   - logs in (tcp), waits for the shell prompt, then types the engine's command (--command, default
     chess, found on PATH; /media/chess for --kernel)
   - drops shell prompts, echoed input and kernel log lines from the engine's output
-  - rewrites 'position startpos moves ...' as 'position fen ... moves ...' with only the last few moves (the
-    board's terminal buffers only 128 bytes of input), using python-chess
+  - rewrites 'position startpos moves ...' as 'position fen ... moves ...' with only the moves which matter for
+    repetitions, using python-chess; those which don't fit (the board's terminal buffers only 128 bytes of input)
+    follow in 'moves ...' lines, or are left out if the engine doesn't know that command
   - sends one command at a time: after 'position' it sends 'isready' and waits for 'readyok' (sending both again if it
     doesn't come), and while a 'go' is
     running it holds further input until 'bestmove' (the board's input buffer is small and the engine does not
@@ -172,6 +173,22 @@ def to_fen(line, limit=POSITION_MAX, history=15):
 		k -= 1
 	return 'position fen ' + board.fen()
 
+HISTORY = 31  # moves: the engine keeps 32 positions (HistMax in history.s), the current one included
+
+def position_lines(line, limit=POSITION_MAX):
+	"""Like to_fen, but with all the moves the engine can use for repetitions: a position line and as many
+	'moves ...' lines as the rest need."""
+	words = to_fen(line, limit=10000, history=HISTORY).split()
+	if 'moves' not in words:
+		return [' '.join(words)]
+	i = words.index('moves')
+	lines = [' '.join(words[:i + 1])]
+	for m in words[i + 1:]:
+		if len(lines[-1]) + 1 + len(m) > limit:
+			lines.append('moves')
+		lines[-1] += ' ' + m
+	return lines
+
 def main():
 	global ARGS
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -251,7 +268,9 @@ def run(conn, shell):
 		tcBase, tcInc = int(float(b) * 1000), int(float(i or 0) * 1000)
 	clock = tcBase
 	lastTime = 0
-	position = None  # the last position sent, while its readyok is awaited
+	position = None  # the GUI's last position command, while the engine is being sent it
+	more = []  # the lines of it still to send, each once the one before has had its readyok
+	longHistory = True  # until the engine turns out not to know the moves command
 	retries = 0
 	def out(line):
 		sys.stdout.write(line + '\n')
@@ -265,7 +284,8 @@ def run(conn, shell):
 				return
 			retries += 1
 			log('no readyok: sending the position again')
-			conn.send_line(position)
+			more = []
+			conn.send_line(to_fen(position))  # in one line, which is right whatever arrived before
 			conn.send_line('isready')
 			continue
 		if item is None:
@@ -298,6 +318,14 @@ def run(conn, shell):
 							f.write('%s %d\n' % (os.path.basename(ARGS.engine), -clock))
 					clock = 0
 				clock += tcInc
+			if position and l.startswith('info string unknown command: moves'):
+				longHistory = False
+				more = [to_fen(position)]
+				continue
+			if position and more and l.startswith('readyok'):
+				conn.send_line(more.pop(0))
+				conn.send_line('isready')
+				continue
 			if waiting and l.startswith(waiting):
 				waiting = None
 				if l.startswith('readyok') and held and held[0] == '#isready-internal':
@@ -314,9 +342,10 @@ def run(conn, shell):
 			if not cmd or cmd in ('stop', 'ponderhit'):
 				continue
 			if cmd.startswith('position'):
-				cmd = position = to_fen(cmd)
+				position = cmd
+				more = position_lines(cmd) if longHistory else [to_fen(cmd)]
 				retries = 0
-				conn.send_line(cmd)
+				conn.send_line(more.pop(0))
 				conn.send_line('isready')
 				waiting = 'readyok'
 				held.insert(0, '#isready-internal')

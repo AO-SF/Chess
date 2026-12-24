@@ -324,6 +324,10 @@ and +22 +/- 14 (4000). `chessplay` keeps the four sets it had (`tools/evalweight
 **Repetitions** (2026-12-23) are only looked for where one is possible: not after a capture or a pawn move, nor two plies back, and the
 game's history (32 positions, was 16) starts again at each capture or pawn move. +11 +/- 2 at 180+2 (20000 games in `csim`), +11 +/- 4 at
 600+5 (8000); +7 of it isn't the time saved but fewer false draws, as different positions can have the same 16 bit key.
+The bridge used to send only as many moves as fit in one line, about 9, so a repetition further back went unseen: on lichess, two bishops
+up, the engine drew by moving its king round three squares (each position came back after 12 plies). Since 2026-12-24 the rest of
+the history follows in lines of a command of our own, `moves m1 m2 ...`, which makes more moves from the current position. With an engine
+without it, the bridge goes back to one line. Replaying that game, the engine now leaves the repetition at each move.
 
 Tried and not worth it: pattern tables (n-tuples: the pieces on a few neighbouring squares index a table of learned values). Free they
 are +115 at 180+2 with huge tables, and +57 with one of 1331 entries shared by the whole board, but every move changes several patterns,

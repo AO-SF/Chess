@@ -75,7 +75,7 @@ jmp commandLoop
 
 ; Command loop: read a line, find its first word in commandTable and jump to the handler, which is entered
 ; with r0 pointing after the word (and any spaces) and returns to commandLoop with a jmp.
-dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandNewGame, cmdPosition,commandPosition, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
+dw commandTable cmdUci,commandUci, cmdIsReady,commandIsReady, cmdNewGame,commandNewGame, cmdPosition,commandPosition, wordMoves,commandPositionMoveLoop, cmdGo,commandGo, cmdPerft,commandPerft, cmdD,commandD, cmdSetOption,commandSetOption, cmdQuit,quit, 0
 label commandLoop
 ; the stack starts afresh above the line buffer for each command
 mov r6 lineBuf
@@ -176,6 +176,8 @@ jmp commandLoop
 
 ; position startpos|fen FEN [moves m1 m2 ...]: set up the position, then make each move, recording the
 ; positions' hash keys for repetition detection. A move that isn't legal here stops the list there.
+; moves m1 m2 ... is a command too, for more moves from there than fit in the terminal's 128 byte input buffer (tools/bridge.py
+; uses it): it enters at commandPositionMoveLoop.
 label commandPosition
 push16 r0
 mov r1 wordStartpos
